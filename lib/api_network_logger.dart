@@ -1,4 +1,4 @@
-library api_logger_flutter;
+library api_network_logger;
 
 export 'src/models/api_log_entry.dart';
 export 'src/models/navigation_log.dart';

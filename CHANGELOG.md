@@ -1,6 +1,6 @@
 ## 1.0.0
 
-* Initial stable release of `api_logger_flutter`.
+* Initial stable release of `api_network_logger`.
 * Features full transparent logging for Dio interceptors and HTTP clients.
 * Automatic PII redaction and sensitive credentials scrubbing prior to storage.
 * Local SQLite storage engine with database lock-queue and structured transaction indexing.

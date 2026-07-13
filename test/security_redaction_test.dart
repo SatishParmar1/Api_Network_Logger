@@ -1,4 +1,4 @@
-import 'package:api_logger_flutter/api_logger_flutter.dart';
+import 'package:api_network_logger/api_network_logger.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

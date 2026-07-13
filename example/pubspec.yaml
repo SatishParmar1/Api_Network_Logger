@@ -1,5 +1,5 @@
-name: api_logger_flutter_example
-description: An example app demonstrating the api_logger_flutter package.
+name: api_network_logger_example
+description: An example app demonstrating the api_network_logger package.
 publish_to: 'none'
 
 environment:
@@ -9,7 +9,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  api_logger_flutter:
+  api_network_logger:
     path: ../
   dio: ^5.0.0
   http: ^1.0.0

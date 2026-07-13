@@ -1,8 +1,8 @@
-# api_logger_flutter
+# api_network_logger
 
-[![pub package](https://img.shields.io/pub/v/api_logger_flutter.svg)](https://pub.dev/packages/api_logger_flutter)
+[![pub package](https://img.shields.io/pub/v/api_network_logger.svg)](https://pub.dev/packages/api_network_logger)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
-[![Automated Tests](https://img.shields.io/badge/Tests-11%2F11%20Passing-success.svg)](https://github.com/TractalSolutions/api_logger_flutter)
+[![Automated Tests](https://img.shields.io/badge/Tests-11%2F11%20Passing-success.svg)](https://github.com/TractalSolutions/api_network_logger)
 
 A premium, production-ready, publishable Flutter package designed to transparently capture, log, compress, and inspect your application's network traffic, offline events, and navigation route transitions into a secure on-device SQLite database. 
 
@@ -30,7 +30,7 @@ It includes a draggable, glassmorphic visual debugging console that is **fully t
 
 ## 🛠 Key Features & Architectural Mechanics
 
-`api_logger_flutter` was designed by senior mobile architects specifically to solve developer telemetry needs without introducing common performance regressions. Here are the core mechanics under the hood:
+`api_network_logger` was designed by senior mobile architects specifically to solve developer telemetry needs without introducing common performance regressions. Here are the core mechanics under the hood:
 
 * **Concurrency-Safe SQLite Queue**: SQLite is single-writer. In standard multi-threaded network environments (like loading a screen that triggers 5 parallel HTTP calls), rapid simultaneous inserts can lead to database locks or corrupted/dropped rows. We utilize a **sequential asynchronous lock queue in Dart** to serialize database transactions, protecting your app's thread.
 * **Non-Destructive Stream Buffering**: Streamed HTTP responses (especially in the `http` package) can only be read once. Our `HttpApiLoggerClient` safely buffers incoming bytes, extracts metadata, and **re-emits a cloned stream** so your application code never breaks or crashes on consumer pipes.
@@ -42,10 +42,10 @@ It includes a draggable, glassmorphic visual debugging console that is **fully t
 ## ⚡ 60-Second Setup Guide
 
 ### 1. Add Dependency
-Add `api_logger_flutter` to your `pubspec.yaml`:
+Add `api_network_logger` to your `pubspec.yaml`:
 ```yaml
 dependencies:
-  api_logger_flutter: ^1.0.0
+  api_network_logger: ^1.0.0
 ```
 
 ### 2. Initialize (Idempotent)
@@ -186,7 +186,7 @@ ApiLogger.instance.logNavigation(
 
 Plaintext authentication credentials, access tokens, and passwords should **never** be stored on user device memory due to risks in rooted/jailbroken devices. 
 
-`api_logger_flutter` implements a strict **Pre-Storage Redactor**. It parses your headers and recursive JSON structures, replacing matching credentials with `[REDACTED]` **before** any database serialization or disk writes occur:
+`api_network_logger` implements a strict **Pre-Storage Redactor**. It parses your headers and recursive JSON structures, replacing matching credentials with `[REDACTED]` **before** any database serialization or disk writes occur:
 
 ```text
 Incoming API Call (Plaintext) 
@@ -348,7 +348,7 @@ The visual floating bug reporter (`ApiLoggerOverlay`) is an interactive panel de
 ### 🧱 Android Studio Invisible Files Tree
 * **Issue**: When opening a pure Flutter package folder, Android Studio's file explorer displays an empty folder structure or shows no workspace files.
 * **Mitigation**: 
-  1. We generated a fresh, fully configured **`api_logger_flutter.iml`** file and updated `.idea/modules.xml` accordingly.
+  1. We generated a fresh, fully configured **`api_network_logger.iml`** file and updated `.idea/modules.xml` accordingly.
   2. Change your Android Studio file explorer dropdown view (top-left of the explorer tab) from **"Android"** to **"Project"** (or **"Project Files"**). This will immediately reveal the full tree.
 
 ---

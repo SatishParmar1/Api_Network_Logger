@@ -1,4 +1,4 @@
-import 'package:api_logger_flutter/api_logger_flutter.dart';
+import 'package:api_network_logger/api_network_logger.dart';
 
 /// In-memory mock implementation of [LogStorage] for testing logic of
 /// [ApiLogger], filters, adapters, and redactions without filesystem or native DB dependencies.
