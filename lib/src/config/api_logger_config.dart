@@ -1,0 +1,117 @@
+import 'package:meta/meta.dart';
+import '../storage/log_storage.dart';
+
+/// Predefined duration helpers for local log auto-retention configuration.
+class LogRetentionPreset {
+  static const Duration threeDays = Duration(days: 3);
+  static const Duration sevenDays = Duration(days: 7);
+  static const Duration fourteenDays = Duration(days: 14);
+  static const Duration oneMonth = Duration(days: 30);
+  static const Duration threeMonths = Duration(days: 90);
+  static const Duration custom = Duration.zero; // Signifies customized developer overrides
+}
+
+/// Configuration class defining the behavior of the [ApiLogger].
+@immutable
+class ApiLoggerConfig {
+  /// How long logs are kept before being purged. Defaults to 30 days (1 month).
+  final Duration retentionPeriod;
+
+  /// Maximum request/response body size (in bytes) to capture. Oversized bodies are truncated.
+  /// Defaults to 102400 bytes (100 KB).
+  final int maxBodySize;
+
+  /// List of request/response headers whose values must be redacted before saving.
+  /// Case-insensitive. Sane defaults: Authorization, Cookie, Set-Cookie.
+  final List<String> redactedHeaders;
+
+  /// List of JSON keys in request/response bodies whose values must be redacted.
+  /// Case-insensitive. Sane defaults: password, token, secret, client_secret, api_key.
+  final List<String> redactedFields;
+
+  /// Remote server URL to push stored logs to when exporting on demand.
+  final String? exportEndpoint;
+
+  /// Optional authorization or client headers to pass to the [exportEndpoint].
+  final Map<String, String>? exportHeaders;
+
+  /// Enable/disable request body capture (for compliance/performance).
+  final bool logRequestBody;
+
+  /// Enable/disable response body capture (for compliance/performance).
+  final bool logResponseBody;
+
+  /// Capture offline connectivity sessions and track offline status on failed API requests.
+  final bool logOfflineEvents;
+
+  /// Track app page routing history dynamically using the integrated observer.
+  final bool logNavigationEvents;
+
+  /// Save memory and disk space by zlib-compressing bodies that exceed 10KB.
+  final bool enableCompression;
+
+  /// A developer-defined storage adapter overriding the default SQLite db implementation.
+  final LogStorage? customStorage;
+
+  const ApiLoggerConfig({
+    this.retentionPeriod = LogRetentionPreset.oneMonth,
+    this.maxBodySize = 100 * 1024,
+    this.redactedHeaders = const [
+      'Authorization',
+      'Cookie',
+      'Set-Cookie',
+      'X-Api-Key',
+      'X-Auth-Token',
+    ],
+    this.redactedFields = const [
+      'password',
+      'token',
+      'secret',
+      'client_secret',
+      'api_key',
+      'accessToken',
+      'refreshToken',
+      'cvv',
+      'card_number',
+    ],
+    this.exportEndpoint,
+    this.exportHeaders,
+    this.logRequestBody = true,
+    this.logResponseBody = true,
+    this.logOfflineEvents = true,
+    this.logNavigationEvents = true,
+    this.enableCompression = true,
+    this.customStorage,
+  });
+
+  /// Handy copyWith helper to support painless variations.
+  ApiLoggerConfig copyWith({
+    Duration? retentionPeriod,
+    int? maxBodySize,
+    List<String>? redactedHeaders,
+    List<String>? redactedFields,
+    String? exportEndpoint,
+    Map<String, String>? exportHeaders,
+    bool? logRequestBody,
+    bool? logResponseBody,
+    bool? logOfflineEvents,
+    bool? logNavigationEvents,
+    bool? enableCompression,
+    LogStorage? customStorage,
+  }) {
+    return ApiLoggerConfig(
+      retentionPeriod: retentionPeriod ?? this.retentionPeriod,
+      maxBodySize: maxBodySize ?? this.maxBodySize,
+      redactedHeaders: redactedHeaders ?? this.redactedHeaders,
+      redactedFields: redactedFields ?? this.redactedFields,
+      exportEndpoint: exportEndpoint ?? this.exportEndpoint,
+      exportHeaders: exportHeaders ?? this.exportHeaders,
+      logRequestBody: logRequestBody ?? this.logRequestBody,
+      logResponseBody: logResponseBody ?? this.logResponseBody,
+      logOfflineEvents: logOfflineEvents ?? this.logOfflineEvents,
+      logNavigationEvents: logNavigationEvents ?? this.logNavigationEvents,
+      enableCompression: enableCompression ?? this.enableCompression,
+      customStorage: customStorage ?? this.customStorage,
+    );
+  }
+}
