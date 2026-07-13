@@ -75,18 +75,18 @@ class _ApiLoggerOverlayState extends State<ApiLoggerOverlay> {
                   width: 54,
                   height: 54,
                   decoration: BoxDecoration(
-                    color: const Color.fromARGB(255, 44, 172, 92).withOpacity(0.9), // Brand Theme Color
+                    color: const Color.fromARGB(255, 44, 172, 92).withAlpha(230), // Brand Theme Color
                     shape: BoxShape.circle,
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withOpacity(0.2),
+                        color: Colors.black.withAlpha(51),
                         blurRadius: 10,
                         spreadRadius: 2,
                         offset: const Offset(0, 4),
                       ),
                     ],
                     border: Border.all(
-                      color: Colors.white.withOpacity(0.4),
+                      color: Colors.white.withAlpha(102),
                       width: 1.5,
                     ),
                   ),
@@ -187,12 +187,12 @@ class _ApiLoggerConsoleSheetState extends State<ApiLoggerConsoleSheet> with Sing
 
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.85),
+        color: Colors.white.withAlpha(217),
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        border: Border.all(color: Colors.white.withOpacity(0.6), width: 1.5),
+        border: Border.all(color: Colors.white.withAlpha(153), width: 1.5),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.15),
+            color: Colors.black.withAlpha(38),
             blurRadius: 25,
             spreadRadius: 5,
           ),
@@ -211,7 +211,7 @@ class _ApiLoggerConsoleSheetState extends State<ApiLoggerConsoleSheet> with Sing
                   width: 44,
                   height: 5,
                   decoration: BoxDecoration(
-                    color: Colors.black.withOpacity(0.2),
+                    color: Colors.black.withAlpha(51),
                     borderRadius: BorderRadius.circular(2.5),
                   ),
                 ),
@@ -307,7 +307,7 @@ class _ApiLoggerConsoleSheetState extends State<ApiLoggerConsoleSheet> with Sing
                     )
                   : null,
               filled: true,
-              fillColor: Colors.black.withOpacity(0.04),
+              fillColor: Colors.black.withAlpha(10),
               contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 16),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
@@ -390,7 +390,7 @@ class _ApiLoggerConsoleSheetState extends State<ApiLoggerConsoleSheet> with Sing
         label: Text(text, style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: active ? Colors.white : Colors.black87)),
         selected: active,
         selectedColor: actCol,
-        backgroundColor: Colors.black.withOpacity(0.04),
+        backgroundColor: Colors.black.withAlpha(10),
         checkmarkColor: Colors.white,
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0),
         onSelected: (_) => onTap(),
@@ -513,10 +513,10 @@ class _ApiLogListTileState extends State<ApiLogListTile> {
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
       elevation: 0,
-      color: Colors.white.withOpacity(0.5),
+      color: Colors.white.withAlpha(128),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: Colors.black.withOpacity(0.06), width: 1),
+        side: BorderSide(color: Colors.black.withAlpha(15), width: 1),
       ),
       child: Column(
         children: [
@@ -526,7 +526,7 @@ class _ApiLogListTileState extends State<ApiLogListTile> {
             leading: Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
-                color: statusColor.withOpacity(0.12),
+                color: statusColor.withAlpha(31),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Text(
@@ -539,7 +539,7 @@ class _ApiLogListTileState extends State<ApiLogListTile> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(
-                    color: Colors.grey.withOpacity(0.15),
+                    color: Colors.grey.withAlpha(38),
                     borderRadius: BorderRadius.circular(4),
                   ),
                   child: Text(
@@ -694,7 +694,7 @@ class _ApiLogListTileState extends State<ApiLogListTile> {
           width: double.infinity,
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            color: Colors.black.withOpacity(0.04),
+            color: Colors.black.withAlpha(10),
             borderRadius: BorderRadius.circular(8),
           ),
           child: SingleChildScrollView(
@@ -751,10 +751,10 @@ class NavigationLogListTile extends StatelessWidget {
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       elevation: 0,
-      color: Colors.blue.withOpacity(0.04),
+      color: Colors.blue.withAlpha(10),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: Colors.blue.withOpacity(0.12), width: 1),
+        side: BorderSide(color: Colors.blue.withAlpha(31), width: 1),
       ),
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),

@@ -357,4 +357,44 @@ The visual floating bug reporter (`ApiLoggerOverlay`) is an interactive panel de
 
 Distributed under the MIT License. See [LICENSE](LICENSE) for more information.
 
+---
+
+## 📦 More Packages by the Author
+
+Expand your Flutter toolkit with these high-performance, developer-friendly solutions:
+
+| Package | Badges | Description |
+|---|---|---|
+| **`page_navigation_transition`** | [![pub package](https://img.shields.io/pub/v/page_navigation_transition.svg)](https://pub.dev/packages/page_navigation_transition) | Seamlessly customize page route transitions with beautiful fluid curves and durations. |
+| **`photo_opener_view`** | [![pub package](https://img.shields.io/pub/v/photo_opener_view.svg)](https://pub.dev/packages/photo_opener_view) | Premium gesture-driven interactive photo viewer with fluid swipe-to-dismiss and dragging. |
+| **`smart_review_prompter`** | [![pub package](https://img.shields.io/pub/v/smart_review_prompter.svg)](https://pub.dev/packages/smart_review_prompter) | Intelligent, high-conversion in-app store review dialog prompter to skyrocket app ratings. |
+
+---
+
+## 👨‍💻 Author
+
+<p align="center">
+  <strong>Satish Parmar</strong>
+</p>
+
+<p align="center">
+  <a href="https://github.com/SatishParmar1">
+    <img src="https://img.shields.io/badge/GitHub-SatishParmar1-181717?style=for-the-badge&logo=github" alt="GitHub"/>
+  </a>
+  &nbsp;&nbsp;
+  <a href="https://who-is-satish.vercel.app/">
+    <img src="https://img.shields.io/badge/Portfolio-Satish_Parmar-2CAC5C?style=for-the-badge&logo=vercel" alt="Portfolio"/>
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://who-is-satish.vercel.app/">🌐 Portfolio</a>
+</p>
+
+---
+
+<p align="center">
+  <strong>⭐ If you like this package, please give it a star on GitHub! ⭐</strong>
+</p>
+
 Copyright (c) 2026 Tractal Solutions Private Limited.

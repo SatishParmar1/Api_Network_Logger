@@ -5,21 +5,49 @@ import 'package:flutter/foundation.dart';
 /// Represents a captured API request and response log.
 @immutable
 class ApiLogEntry {
+  /// The unique identifier of the log entry.
   final String id;
+
+  /// The HTTP method used (e.g. GET, POST, PUT, DELETE).
   final String method;
+
+  /// The full destination URL string.
   final String url;
+
+  /// The map of HTTP request headers.
   final Map<String, String> requestHeaders;
+
+  /// The raw or truncated request body string.
   final String? requestBody;
+
+  /// The HTTP response status code, or null if the request failed.
   final int? statusCode;
+
+  /// The map of HTTP response headers.
   final Map<String, String>? responseHeaders;
+
+  /// The raw, truncated, or compressed response body string.
   final String? responseBody;
+
+  /// The total round-trip duration in milliseconds.
   final int durationMs;
+
+  /// The error message or exception details if the request failed.
   final String? error;
+
+  /// The exact timestamp when this request was recorded.
   final DateTime timestamp;
+
+  /// Whether the device was offline when the request occurred.
   final bool isOffline;
+
+  /// Whether the request or response body is stored compressed.
   final bool isCompressed;
+
+  /// Optional contextual information about the device (OS, version, platform, etc.).
   final Map<String, dynamic>? deviceContext;
 
+  /// Creates a new immutable [ApiLogEntry].
   const ApiLogEntry({
     required this.id,
     required this.method,

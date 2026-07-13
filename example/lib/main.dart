@@ -63,8 +63,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
     return Scaffold(
       appBar: AppBar(
         title: const Row(
@@ -84,7 +82,7 @@ class _HomeScreenState extends State<HomeScreen> {
             margin: const EdgeInsets.only(right: 16),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             decoration: BoxDecoration(
-              color: const Color(0xFF2CAC5C).withOpacity(0.12),
+              color: const Color(0xFF2CAC5C).withAlpha(31),
               borderRadius: BorderRadius.circular(20),
             ),
             child: const Row(
@@ -157,7 +155,7 @@ class _HomeScreenState extends State<HomeScreen> {
               color: Colors.white,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
-                side: BorderSide(color: Colors.black.withOpacity(0.04)),
+                side: BorderSide(color: Colors.black.withAlpha(10)),
               ),
               child: SwitchListTile(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
@@ -170,7 +168,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 subtitle: const Text('Logs offline connectivity states to storage', style: TextStyle(fontSize: 11)),
                 value: _isOfflineSimulated,
-                activeColor: const Color(0xFF2CAC5C),
                 onChanged: (val) {
                   setState(() => _isOfflineSimulated = val);
                   ApiLogger.instance.logOfflineEvent(val);
@@ -230,7 +227,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: const Color(0xFF2CAC5C).withOpacity(0.2),
+                    color: const Color(0xFF2CAC5C).withAlpha(51),
                     blurRadius: 12,
                     offset: const Offset(0, 4),
                   ),
@@ -263,12 +260,12 @@ class _HomeScreenState extends State<HomeScreen> {
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.02),
+            color: Colors.black.withAlpha(5),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
         ],
-        border: Border.all(color: Colors.black.withOpacity(0.03)),
+        border: Border.all(color: Colors.black.withAlpha(8)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -278,7 +275,7 @@ class _HomeScreenState extends State<HomeScreen> {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF2CAC5C).withOpacity(0.1),
+                  color: const Color(0xFF2CAC5C).withAlpha(26),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: const Icon(Icons.hub_rounded, color: Color(0xFF2CAC5C), size: 24),
@@ -320,7 +317,7 @@ class _HomeScreenState extends State<HomeScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.black.withOpacity(0.04)),
+        border: Border.all(color: Colors.black.withAlpha(10)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -352,7 +349,7 @@ class _HomeScreenState extends State<HomeScreen> {
             width: double.infinity,
             child: ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: iconColor.withOpacity(0.1),
+                backgroundColor: iconColor.withAlpha(26),
                 foregroundColor: iconColor,
                 shadowColor: Colors.transparent,
                 padding: const EdgeInsets.symmetric(vertical: 8),
@@ -373,14 +370,14 @@ class _HomeScreenState extends State<HomeScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.black.withOpacity(0.04)),
+        border: Border.all(color: Colors.black.withAlpha(10)),
       ),
       child: Row(
         children: [
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: const Color(0xFF2563EB).withOpacity(0.1),
+              color: const Color(0xFF2563EB).withAlpha(26),
               borderRadius: BorderRadius.circular(12),
             ),
             child: const Icon(Icons.bolt_rounded, color: Color(0xFF2563EB), size: 22),
@@ -557,7 +554,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               color: Colors.white,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
-                side: BorderSide(color: Colors.black.withOpacity(0.04)),
+                side: BorderSide(color: Colors.black.withAlpha(10)),
               ),
               child: Column(
                 children: [
@@ -620,7 +617,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.black.withOpacity(0.04)),
+                border: Border.all(color: Colors.black.withAlpha(10)),
               ),
               child: const Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -667,6 +664,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               onPressed: () async {
                 await ApiLogger.instance.clearAll();
+                if (!context.mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(content: Text('Database cleared!'), backgroundColor: Colors.redAccent),
                 );
@@ -688,7 +686,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return SwitchListTile(
       value: value,
       onChanged: onChanged,
-      activeColor: const Color(0xFF2CAC5C),
       secondary: Icon(icon, color: const Color(0xFF64748B), size: 20),
       title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF0F172A))),
       subtitle: Text(subtitle, style: const TextStyle(fontSize: 10, color: Color(0xFF64748B))),
@@ -705,7 +702,7 @@ class _ChipBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: Colors.black.withOpacity(0.04),
+        color: Colors.black.withAlpha(10),
         borderRadius: BorderRadius.circular(8),
       ),
       child: Text(text, style: const TextStyle(fontSize: 10, fontFamily: 'monospace', fontWeight: FontWeight.bold, color: Colors.black87)),
@@ -737,7 +734,7 @@ class DetailsScreen extends StatelessWidget {
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: Colors.black.withOpacity(0.04)),
+                border: Border.all(color: Colors.black.withAlpha(10)),
               ),
               child: Column(
                 children: [
@@ -770,7 +767,7 @@ class DetailsScreen extends StatelessWidget {
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.black.withOpacity(0.04)),
+                border: Border.all(color: Colors.black.withAlpha(10)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -792,7 +789,7 @@ class DetailsScreen extends StatelessWidget {
                     width: double.infinity,
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: Colors.black.withOpacity(0.03),
+                      color: Colors.black.withAlpha(8),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
@@ -948,7 +945,7 @@ class _DatabaseViewerScreenState extends State<DatabaseViewerScreen> with Single
   Widget _buildStatsHeader() {
     return Container(
       padding: const EdgeInsets.all(12),
-      color: Colors.grey.withOpacity(0.05),
+      color: Colors.grey.withAlpha(13),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -980,7 +977,7 @@ class _DatabaseViewerScreenState extends State<DatabaseViewerScreen> with Single
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.black.withOpacity(0.04)),
+          border: Border.all(color: Colors.black.withAlpha(10)),
         ),
         child: Column(
           children: [
@@ -1010,10 +1007,10 @@ class _DatabaseViewerScreenState extends State<DatabaseViewerScreen> with Single
         return Card(
           elevation: 0,
           margin: const EdgeInsets.only(bottom: 8),
-          color: isErr ? Colors.red.withOpacity(0.03) : Colors.white,
+          color: isErr ? Colors.red.withAlpha(8) : Colors.white,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
-            side: BorderSide(color: isErr ? Colors.red.withOpacity(0.15) : Colors.black.withOpacity(0.06)),
+            side: BorderSide(color: isErr ? Colors.red.withAlpha(38) : Colors.black.withAlpha(15)),
           ),
           child: ExpansionTile(
             leading: Icon(
@@ -1048,7 +1045,7 @@ class _DatabaseViewerScreenState extends State<DatabaseViewerScreen> with Single
                         width: double.infinity,
                         margin: const EdgeInsets.only(top: 4),
                         padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(color: Colors.red.withOpacity(0.05), borderRadius: BorderRadius.circular(8)),
+                        decoration: BoxDecoration(color: Colors.red.withAlpha(13), borderRadius: BorderRadius.circular(8)),
                         child: Text(entry.error!, style: const TextStyle(fontFamily: 'monospace', fontSize: 11, color: Colors.red)),
                       ),
                     ],
@@ -1059,7 +1056,7 @@ class _DatabaseViewerScreenState extends State<DatabaseViewerScreen> with Single
                         width: double.infinity,
                         margin: const EdgeInsets.only(top: 4),
                         padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(color: Colors.grey.withOpacity(0.05), borderRadius: BorderRadius.circular(8)),
+                        decoration: BoxDecoration(color: Colors.grey.withAlpha(13), borderRadius: BorderRadius.circular(8)),
                         child: Text(entry.requestBody!, style: const TextStyle(fontFamily: 'monospace', fontSize: 11)),
                       ),
                     ],
@@ -1070,7 +1067,7 @@ class _DatabaseViewerScreenState extends State<DatabaseViewerScreen> with Single
                         width: double.infinity,
                         margin: const EdgeInsets.only(top: 4),
                         padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(color: Colors.grey.withOpacity(0.05), borderRadius: BorderRadius.circular(8)),
+                        decoration: BoxDecoration(color: Colors.grey.withAlpha(13), borderRadius: BorderRadius.circular(8)),
                         child: Text(entry.responseBody!, style: const TextStyle(fontFamily: 'monospace', fontSize: 11)),
                       ),
                     ],
@@ -1100,7 +1097,7 @@ class _DatabaseViewerScreenState extends State<DatabaseViewerScreen> with Single
           color: Colors.white,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
-            side: BorderSide(color: Colors.black.withOpacity(0.05)),
+            side: BorderSide(color: Colors.black.withAlpha(13)),
           ),
           child: ListTile(
             leading: const Icon(Icons.arrow_forward_rounded, color: Color(0xFF2563EB)),
