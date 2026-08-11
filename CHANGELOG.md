@@ -1,3 +1,12 @@
+## 2.0.0
+
+* **Visual Tap Heatmap Engine**: Capture and plot absolute coordinates dynamically layered onto a simulated visual smartphone viewport. Supports page-specific filtering, keyword search on routes, and timeframe filters.
+* **Unified Chronological Breadcrumbs**: Merges API, navigation page transitions, and structured system diagnostics into a single chronological timeline.
+* **Pre-Storage SQLite V3 Migration**: Raised DB schema to version 3 with backwards-compatible upgrade paths to support heatmap tables.
+* **Interactive Sandbox Control Panel**: Rebuilt the example app with an E2E diagnostics grid testing image/file pickers, shares, geofetches, permissions, and background tasks.
+* **Strict Decoupled Standalone Adapters**: Extracted all third-party ecosystem dependencies from the core package's `pubspec.yaml`, maintaining zero package bloat for publishable releases.
+* **Complete Example Rebuild**: Structured the single 4,300-line sandbox file into clean modular pages (Bloc/Riverpod/Provider state observers, network clients, custom routers, data layers, system tracers, and shared scaffold components).
+
 ## 1.1.0
 
 * **Visual & UI Modernization**: Replaced `.withOpacity(...)` with standard, backward-compatible `.withAlpha(...)` transformations, eliminating all deprecation warnings on the latest Flutter SDKs.

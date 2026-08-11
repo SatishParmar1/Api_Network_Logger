@@ -484,6 +484,28 @@ ApiLogger.instance.init(
 
 ---
 
+## 🎛️ API Reference & Functions Table
+
+The central `ApiLogger` singleton provides a fully loaded interface to ingest, query, and sweep telemetry structures:
+
+| Function | Signature / Parameter Variations | Return Type | Description |
+| :--- | :--- | :--- | :--- |
+| **`init`** | `({ApiLoggerConfig? config})` | `Future<void>` | Initializes the singleton, registers default retention policies, and opens SQLite connections. |
+| **`logApi`** | `(ApiLogEntry entry)` | `Future<void>` | Ingests and sanitizes an API request/response. Evaluates recursive redactions and zlib body compression. |
+| **`logNavigation`** | `({String? fromRoute, required String toRoute, Map<String, dynamic>? arguments})` | `Future<void>` | Records route transition details and arguments in history, dynamically updating the `currentRoute` getter. |
+| **`logSystemTrace`** | `(String eventType, Map<String, dynamic> data)` | `Future<void>` | Records structured telemetry entries (such as crashes, background tasks, geolocation permission checks, battery, RAM profiles). |
+| **`logHeatmapEvent`** | `({required double x, required double y, required double screenWidth, required double screenHeight, required String route, required DateTime timestamp})` | `Future<void>` | Stores absolute screen coordinates and layout aspect boundaries to compute proportional visual heatmap plots. |
+| **`getApiLogs`** | `({DateTime? from, DateTime? to, String? method, List<int>? statusCodes, String? searchQuery, int? minDurationMs, bool? hasError, int? limit, int? offset})` | `Future<List<ApiLogEntry>>` | Parameters-driven query for REST logs. Full-text search queries cover URLs, stringified bodies, and exceptions. |
+| **`getNavigationLogs`** | `({DateTime? from, DateTime? to, int? limit, int? offset})` | `Future<List<NavigationLog>>` | Queries logged page routing transitions chronologically. |
+| **`getSystemTraces`** | `({DateTime? from, DateTime? to, int? limit, int? offset})` | `Future<List<SystemTraceLog>>` | Queries chronological structured system diagnostics, lifecycles, and uncaught crash snapshots. |
+| **`getHeatmapEvents`** | `({String? route, DateTime? from, DateTime? to, int? limit, int? offset})` | `Future<List<HeatmapEvent>>` | Queries pointer-down coordinate events. Supports filtering by destination page route. |
+| **`getBreadcrumbTrail`**| `({int limit = 15})` | `Future<List<Map<String, dynamic>>>` | Aggregates and merges API, navigation, and system logs into a single chronological timeline list. |
+| **`cleanup`** | `()` | `Future<void>` | Manually triggers vacuum purges and file cleanups matching the standard log retention presets. |
+| **`clearAll`** | `()` | `Future<void>` | Drops all database tables and clears SQLite log histories safely. |
+| **`clearHeatmapEvents`**| `({DateTime? before, String? route})` | `Future<void>` | Deletes specific user tap coordinate logs based on time ranges and/or screen routes. |
+
+---
+
 ## 🔍 Programmatic Database Query APIs
 
 You can build your own dedicated telemetry views or manually extract entries using our robust, parameterized query methods:
@@ -512,6 +534,46 @@ For engineers wishing to modify the database schema, lock-queue concurrency desi
 ## 📄 License
 
 Distributed under the MIT License. See [LICENSE](LICENSE) for more information.
+
+---
+
+## 📦 More Packages by the Author
+
+Expand your Flutter toolkit with these high-performance, developer-friendly solutions:
+
+| Package | Badges | Description |
+|---|---|---|
+| **`page_navigation_transition`** | [![pub package](https://img.shields.io/pub/v/page_navigation_transition.svg)](https://pub.dev/packages/page_navigation_transition) | Seamlessly customize page route transitions with beautiful fluid curves and durations. |
+| **`photo_opener_view`** | [![pub package](https://img.shields.io/pub/v/photo_opener_view.svg)](https://pub.dev/packages/photo_opener_view) | Premium gesture-driven interactive photo viewer with fluid swipe-to-dismiss and dragging. |
+| **`smart_review_prompter`** | [![pub package](https://img.shields.io/pub/v/smart_review_prompter.svg)](https://pub.dev/packages/smart_review_prompter) | Intelligent, high-conversion in-app store review dialog prompter to skyrocket app ratings. |
+
+---
+
+## 👨‍💻 Author
+
+<p align="center">
+  <strong>Satish Parmar</strong>
+</p>
+
+<p align="center">
+  <a href="https://github.com/SatishParmar1">
+    <img src="https://img.shields.io/badge/GitHub-SatishParmar1-181717?style=for-the-badge&logo=github" alt="GitHub"/>
+  </a>
+  &nbsp;&nbsp;
+  <a href="https://who-is-satish.vercel.app/">
+    <img src="https://img.shields.io/badge/Portfolio-Satish_Parmar-2CAC5C?style=for-the-badge&logo=vercel" alt="Portfolio"/>
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://who-is-satish.vercel.app/">🌐 Portfolio</a>
+</p>
+
+---
+
+<p align="center">
+  <strong>⭐ If you like this package, please give it a star on GitHub! ⭐</strong>
+</p>
 
 ---
 
