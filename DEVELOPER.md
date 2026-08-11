@@ -1,0 +1,166 @@
+# 🛠️ ApiNetworkLogger - Internal Package Developer Guide
+
+Welcome to the internal engineering guide for `api_network_logger`. This document serves as the authoritative blueprint of the package architecture, data pipeline, design decisions, and future extensions.
+
+---
+
+## 🏗️ 1. Architecture Overview
+
+The package follows a modular, decoupled design to guarantee swappable persistence layers, minimal runtime overhead, and absolute thread safety.
+
+```
+       [ HTTP Clients / Adapters ] (Dio / Http)
+                   │
+                   ▼ (Interception)
+        [ Redactor Security Scrub ] (PII redacting)
+                   │
+                   ▼
+        [ ApiLogger Central Hub ] (Singleton Coordinator)
+          │                 │
+          ▼ (Routes)        ▼ (API Payload)
+    [ Navigator Observer ]   [ SqfliteLogStorage Engine ]
+                                  │
+                                  ▼ (Dart Lock-Queue)
+                           [ sqlite3 DB File ]
+```
+
+### Core Components
+1. **`ApiLogger` (Coordinator Singleton)**:
+   The central coordination hub. Exposes initialization APIs, holds the active `ApiLoggerConfig` configuration context, exposes standard programmatic query methods, and coordinates purging/cleanup operations.
+2. **`LogStorage` (Abstract Contract)**:
+   Defines the storage engine contract. Keeps the database implementation fully swappable (e.g. SQLite, Hive, or Hive-based caches).
+3. **`SqfliteLogStorage` (SQLite Implementation)**:
+   The default production-ready storage engine. Stores API requests, page routes, and system telemetry traces.
+4. **Adapters & Interceptors**:
+   Wrappers that intercept and serialize raw requests and responses into `ApiLogEntry` payloads.
+
+---
+
+## 🔒 2. Transactional Lock-Queue Concurrency
+
+### The Problem
+When firing simultaneous concurrent network requests (e.g., `Future.wait`), multiple threads attempt to write to SQLite concurrently. SQLite natively operates with locking states, and concurrent transactions on unbuffered connections will throw `Database is locked` exceptions or corrupt file states.
+
+### The Solution: Dart-Level FIFO Lock Queue
+We employ an asynchronous FIFO (First-In, First-Out) locks pipeline natively inside `SqfliteLogStorage`. Every read/write database command is queued sequentially behind a persistent `Future` lock pointer:
+
+```dart
+Future<void> _lock = Future.value();
+
+Future<T> _enqueue<T>(Future<T> Function() action) {
+  final completer = Future<T>.sync(() {
+    final result = _lock.then((_) => action(), onError: (e, stack) {
+      developer.log('API Logger: Lock operation error: $e', error: e, stackTrace: stack);
+      return action();
+    });
+    return result;
+  });
+  _lock = completer.then((_) => null, onError: (_) => null);
+  return completer;
+}
+```
+
+### Why this is brilliant:
+* **Zero Locking Errors**: Guaranteed sequential execution of writes on SQLite.
+* **Non-blocking App execution**: App threads dispatch logging futures asynchronously and return immediately — the logging operations execute sequentially in the background without affecting layout frames.
+
+---
+
+## 🤐 3. Pre-Storage Security Redaction (Data Scrubbing)
+
+Privacy is first-class. The package scrubs high-risk PII (Personally Identifiable Information) before payloads ever reach disk, preventing leaks on root/jailbreak devices.
+
+### Processing Pipeline
+1. **Header Scrub**: Traverses headers (case-insensitively) and checks against `redactedHeaders` (e.g., `Authorization`, `Cookie`). Matches are wiped with `[REDACTED]`.
+2. **JSON Body Scrub**: Parsed key-value scrub matching `redactedFields` (e.g., `password`, `cvv`, `secret`).
+   - Handles nesting recursively.
+   - Handles list structures seamlessly.
+
+```dart
+// Native redactor logic example
+dynamic redactJson(dynamic json, List<String> redactKeys) {
+  if (json is Map) {
+    return json.map((k, v) {
+      if (redactKeys.contains(k.toString().toLowerCase())) {
+        return MapEntry(k, '[REDACTED]');
+      }
+      return MapEntry(k, redactJson(v, redactKeys));
+    });
+  }
+  if (json is List) {
+    return json.map((item) => redactJson(item, redactKeys)).toList();
+  }
+  return json;
+}
+```
+
+---
+
+## 📦 4. Compression & Truncation Pipeline
+
+To optimize physical disk space, the package employs a smart serialization flow:
+
+1. **Size Detection**: Content-Type headers are parsed. If binary mime-types (e.g., images, multipart file arrays) are detected, body payloads are mapped to `[Binary Content: image/png - 23.4 KB]` instead of raw strings.
+2. **Truncation Threshold**: If a body text payload exceeds `maxBodySize` (default: 100KB), it is truncated, and a `\n\n[truncated: N bytes omitted]` label is appended.
+3. **ZLib Compression (Blob Caching)**:
+   If the aggregate size of the request and response body exceeds **10KB**, `isCompressed` flag is toggled to `true`. Payloads are converted to bytes, compressed using **ZLib compression**, and written to the DB as `BLOB` fields. Under 10KB, they are stored as plain text `TEXT` fields to skip compression overhead on tiny payloads.
+
+---
+
+## 📈 5. Telemetry Tracking
+
+The package captures comprehensive device metrics divided into static and dynamic dimensions.
+
+| Dimension | Metric | Source | Frequency |
+| :--- | :--- | :--- | :--- |
+| **Static** | App Version, Build Number, App Name | `package_info_plus` | Once on Init |
+| **Static** | Device OS, Sdk, Manufacturer, Model | `device_info_plus` | Once on Init |
+| **Static** | Physical CPU Cores, Total Memory | `system_info2` | Once on Init |
+| **Dynamic**| Battery Level, Battery Status | `battery_plus` | Init & Error |
+| **Dynamic**| Free Memory, Virtual Memory stats | `system_info2` | Init & Error |
+
+> 🧠 **Developer Directive**: Optional telemetry packages (`package_info_plus`, `device_info_plus`, `system_info2`, `battery_plus`) are **NOT** added directly into the package's dependencies to keep the package lightweight and publishable with zero third-party dependencies. Instead, tracking wrappers are registered natively in the application layer and map telemetry outputs directly into the DB storage using:
+> `ApiLogger.instance.logSystemTrace(eventType, data)`
+
+---
+
+## 💾 6. Database Schema Design (SQLite V1)
+
+### Table: `api_logs`
+* `id` (TEXT PRIMARY KEY) — UUID for tracing.
+* `method` (TEXT) — Uppercase HTTP Method (GET, POST, etc.).
+* `url` (TEXT) — Fully qualified destination URL.
+* `request_headers` (TEXT) — JSON-encoded key-value headers.
+* `request_body` (BLOB/TEXT) — Plain string, or Zlib compressed bytes.
+* `status_code` (INTEGER) — HTTP response code.
+* `response_headers` (TEXT) — JSON-encoded key-value headers.
+* `response_body` (BLOB/TEXT) — Plain string, or Zlib compressed bytes.
+* `duration_ms` (INTEGER) — Total round-trip latency.
+* `error` (TEXT) — Error stack trace on exceptions.
+* `timestamp` (TEXT) — ISO8601 recorded date.
+* `is_offline` (INTEGER) — Connection status flag.
+* `is_compressed` (INTEGER) — Compression indicator flag.
+* `device_context` (TEXT) — Stringified context properties.
+
+### Table: `navigation_logs`
+* `id` (TEXT PRIMARY KEY) — Unique trace ID.
+* `from_route` (TEXT) — Origin route name.
+* `to_route` (TEXT) — Destination route name.
+* `arguments` (TEXT) — Stringified argument map payload.
+* `timestamp` (TEXT) — ISO8601 recorded date.
+
+### Table: `system_traces`
+* `id` (TEXT PRIMARY KEY) — Unique timestamp trace ID.
+* `event_type` (TEXT) — Event name (`init`, `error_crash`, `custom`).
+* `data` (TEXT) — Stringified JSON telemetry snapshot.
+* `timestamp` (TEXT) — ISO8601 recorded date.
+
+---
+
+## 🚀 7. Troubleshooting & Verification
+
+For verifying compilation and testing changes inside the repository:
+
+1. **Static Analysis**: Run `flutter analyze` at both root and example directories.
+2. **Testing Suite**: Run `flutter test` at both root and example directories.
+3. **DB Verification**: Open programmatic viewer at route `/db_viewer` using the bottom sheet developer console.

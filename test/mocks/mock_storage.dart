@@ -5,6 +5,7 @@ import 'package:api_network_logger/api_network_logger.dart';
 class MockLogStorage implements LogStorage {
   final List<ApiLogEntry> apiLogs = [];
   final List<NavigationLog> navLogs = [];
+  final List<SystemTraceLog> systemTraces = [];
   bool isClosed = false;
 
   @override
@@ -23,6 +24,12 @@ class MockLogStorage implements LogStorage {
   Future<void> insertNavigationLog(NavigationLog entry) async {
     navLogs.removeWhere((e) => e.id == entry.id);
     navLogs.add(entry);
+  }
+
+  @override
+  Future<void> insertSystemTrace(SystemTraceLog entry) async {
+    systemTraces.removeWhere((e) => e.id == entry.id);
+    systemTraces.add(entry);
   }
 
   @override
@@ -114,15 +121,45 @@ class MockLogStorage implements LogStorage {
   }
 
   @override
+  Future<List<SystemTraceLog>> getSystemTraces({
+    DateTime? from,
+    DateTime? to,
+    int? limit,
+    int? offset,
+  }) async {
+    var filtered = List<SystemTraceLog>.from(systemTraces);
+
+    if (from != null) {
+      filtered = filtered.where((e) => e.timestamp.isAfter(from) || e.timestamp.isAtSameMomentAs(from)).toList();
+    }
+    if (to != null) {
+      filtered = filtered.where((e) => e.timestamp.isBefore(to) || e.timestamp.isAtSameMomentAs(to)).toList();
+    }
+
+    filtered.sort((a, b) => b.timestamp.compareTo(a.timestamp));
+
+    int skip = offset ?? 0;
+    if (skip >= filtered.length) return [];
+
+    var slice = filtered.sublist(skip);
+    if (limit != null && limit < slice.length) {
+      slice = slice.sublist(0, limit);
+    }
+    return slice;
+  }
+
+  @override
   Future<void> deleteOlderThan(DateTime cutoff) async {
     apiLogs.removeWhere((e) => e.timestamp.isBefore(cutoff));
     navLogs.removeWhere((e) => e.timestamp.isBefore(cutoff));
+    systemTraces.removeWhere((e) => e.timestamp.isBefore(cutoff));
   }
 
   @override
   Future<void> clearAll() async {
     apiLogs.clear();
     navLogs.clear();
+    systemTraces.clear();
   }
 
   @override

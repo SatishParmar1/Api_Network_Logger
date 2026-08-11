@@ -4,6 +4,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
 import '../models/api_log_entry.dart';
 import '../models/navigation_log.dart';
+import '../models/system_trace_log.dart';
 import 'log_storage.dart';
 
 /// Standard SQLite backed LogStorage implementation.
@@ -14,11 +15,12 @@ class SqfliteLogStorage implements LogStorage {
   Future<void> _lock = Future.value();
 
   static const String _dbName = 'api_logger_flutter.db';
-  static const int _dbVersion = 1;
+  static const int _dbVersion = 2;
 
   // Table names
   static const String tableApiLogs = 'api_logs';
   static const String tableNavigationLogs = 'navigation_logs';
+  static const String tableSystemTraces = 'system_traces';
 
   /// Serializes database transactions to guarantee concurrency safety.
   Future<T> _enqueue<T>(Future<T> Function() action) {
@@ -89,9 +91,20 @@ class SqfliteLogStorage implements LogStorage {
       )
     ''');
 
+    // System Traces table
+    await db.execute('''
+      CREATE TABLE $tableSystemTraces (
+        id TEXT PRIMARY KEY,
+        event_type TEXT NOT NULL,
+        data TEXT NOT NULL,
+        timestamp TEXT NOT NULL
+      )
+    ''');
+
     // Indexes for fast timestamp lookups
     await db.execute('CREATE INDEX idx_api_logs_timestamp ON $tableApiLogs (timestamp)');
     await db.execute('CREATE INDEX idx_nav_logs_timestamp ON $tableNavigationLogs (timestamp)');
+    await db.execute('CREATE INDEX idx_system_traces_timestamp ON $tableSystemTraces (timestamp)');
     
     // Index for filtering on methods/status_codes
     await db.execute('CREATE INDEX idx_api_logs_method ON $tableApiLogs (method)');
@@ -99,8 +112,23 @@ class SqfliteLogStorage implements LogStorage {
   }
 
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
-    // Planned for future versions (V1 to V2 transitions)
     developer.log('API Logger: Database upgrading from $oldVersion to $newVersion');
+    if (oldVersion < 2) {
+      try {
+        await db.execute('''
+          CREATE TABLE IF NOT EXISTS $tableSystemTraces (
+            id TEXT PRIMARY KEY,
+            event_type TEXT NOT NULL,
+            data TEXT NOT NULL,
+            timestamp TEXT NOT NULL
+          )
+        ''');
+        await db.execute('CREATE INDEX IF NOT EXISTS idx_system_traces_timestamp ON $tableSystemTraces (timestamp)');
+        developer.log('API Logger: Database successfully upgraded to V2. Created system_traces table.');
+      } catch (e, stack) {
+        developer.log('API Logger: Failed to upgrade database to V2.', error: e, stackTrace: stack);
+      }
+    }
   }
 
   @override
@@ -133,6 +161,23 @@ class SqfliteLogStorage implements LogStorage {
         );
       } catch (e, stack) {
         developer.log('API Logger: Failed to insert navigation log.', error: e, stackTrace: stack);
+      }
+    });
+  }
+
+  @override
+  Future<void> insertSystemTrace(SystemTraceLog entry) async {
+    await _enqueue(() async {
+      final db = _database;
+      if (db == null) return;
+      try {
+        await db.insert(
+          tableSystemTraces,
+          entry.toDbMap(),
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      } catch (e, stack) {
+        developer.log('API Logger: Failed to insert system trace log.', error: e, stackTrace: stack);
       }
     });
   }
@@ -250,6 +295,47 @@ class SqfliteLogStorage implements LogStorage {
   }
 
   @override
+  Future<List<SystemTraceLog>> getSystemTraces({
+    DateTime? from,
+    DateTime? to,
+    int? limit,
+    int? offset,
+  }) async {
+    final db = _database;
+    if (db == null) return [];
+
+    try {
+      final conditions = <String>[];
+      final args = <dynamic>[];
+
+      if (from != null) {
+        conditions.add('timestamp >= ?');
+        args.add(from.toIso8601String());
+      }
+      if (to != null) {
+        conditions.add('timestamp <= ?');
+        args.add(to.toIso8601String());
+      }
+
+      final whereClause = conditions.isNotEmpty ? conditions.join(' AND ') : null;
+
+      final maps = await db.query(
+        tableSystemTraces,
+        where: whereClause,
+        whereArgs: args,
+        orderBy: 'timestamp DESC',
+        limit: limit,
+        offset: offset,
+      );
+
+      return maps.map((m) => SystemTraceLog.fromDbMap(m)).toList();
+    } catch (e, stack) {
+      developer.log('API Logger: Error reading system trace logs.', error: e, stackTrace: stack);
+      return [];
+    }
+  }
+
+  @override
   Future<void> deleteOlderThan(DateTime cutoff) async {
     await _enqueue(() async {
       final db = _database;
@@ -266,8 +352,13 @@ class SqfliteLogStorage implements LogStorage {
           where: 'timestamp < ?',
           whereArgs: [cutoffStr],
         );
-        if (deletedApi > 0 || deletedNav > 0) {
-          developer.log('API Logger: Auto-purged old records. API logs: $deletedApi, Nav logs: $deletedNav');
+        final deletedSystem = await db.delete(
+          tableSystemTraces,
+          where: 'timestamp < ?',
+          whereArgs: [cutoffStr],
+        );
+        if (deletedApi > 0 || deletedNav > 0 || deletedSystem > 0) {
+          developer.log('API Logger: Auto-purged old records. API logs: $deletedApi, Nav logs: $deletedNav, System traces: $deletedSystem');
         }
       } catch (e, stack) {
         developer.log('API Logger: Failed to purge old records.', error: e, stackTrace: stack);
@@ -284,6 +375,7 @@ class SqfliteLogStorage implements LogStorage {
         await db.transaction((txn) async {
           await txn.delete(tableApiLogs);
           await txn.delete(tableNavigationLogs);
+          await txn.delete(tableSystemTraces);
         });
         developer.log('API Logger: All stored logs cleared successfully.');
       } catch (e, stack) {

@@ -1,5 +1,6 @@
 import '../models/api_log_entry.dart';
 import '../models/navigation_log.dart';
+import '../models/system_trace_log.dart';
 
 /// Abstract contract defining the local log persistence layer.
 /// This allows the backing database (default: sqflite) to be completely swappable.
@@ -12,6 +13,9 @@ abstract class LogStorage {
 
   /// Inserts a navigation/routing event into local storage.
   Future<void> insertNavigationLog(NavigationLog entry);
+
+  /// Inserts a system/device telemetry event into local storage.
+  Future<void> insertSystemTrace(SystemTraceLog entry);
 
   /// Retrieves filtered and paginated API logs.
   Future<List<ApiLogEntry>> getApiLogs({
@@ -28,6 +32,14 @@ abstract class LogStorage {
 
   /// Retrieves paginated navigation/routing logs.
   Future<List<NavigationLog>> getNavigationLogs({
+    DateTime? from,
+    DateTime? to,
+    int? limit,
+    int? offset,
+  });
+
+  /// Retrieves paginated system trace logs.
+  Future<List<SystemTraceLog>> getSystemTraces({
     DateTime? from,
     DateTime? to,
     int? limit,

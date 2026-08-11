@@ -113,8 +113,9 @@ class _ApiLoggerOverlayState extends State<ApiLoggerOverlay> {
   }
 
   void _showConsole(BuildContext context) {
+    final targetContext = ApiLogger.instance.navigatorKey.currentContext ?? context;
     showModalBottomSheet(
-      context: context,
+      context: targetContext,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (context) => const FractionallySizedBox(

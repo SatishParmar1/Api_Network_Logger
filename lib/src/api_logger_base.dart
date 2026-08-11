@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'config/api_logger_config.dart';
 import 'models/api_log_entry.dart';
 import 'models/navigation_log.dart';
+import 'models/system_trace_log.dart';
 import 'security/redactor.dart';
 import 'storage/log_storage.dart';
 import 'storage/sqflite_log_storage.dart';
@@ -32,6 +33,10 @@ class ApiLogger {
 
   /// Exposes the underlying active storage engine.
   LogStorage get storage => _storage;
+
+  /// Global navigator key that can be registered in MaterialApp
+  /// to allow the overlay console to open correctly.
+  final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
   /// Idempotently initializes the API Logger with custom or default configs.
   /// Consecutive calls will safely re-configure or skip DB re-open to prevent leakage.
@@ -206,6 +211,34 @@ class ApiLogger {
   }) async {
     if (!_isInitialized) return [];
     return _storage.getNavigationLogs(
+      from: from,
+      to: to,
+      limit: limit,
+      offset: offset,
+    );
+  }
+
+  /// Records a system telemetry trace event in the local database.
+  Future<void> logSystemTrace(String eventType, Map<String, dynamic> data) async {
+    if (!_isInitialized) return;
+    final log = SystemTraceLog(
+      id: DateTime.now().microsecondsSinceEpoch.toString(),
+      eventType: eventType,
+      data: data,
+      timestamp: DateTime.now(),
+    );
+    await _storage.insertSystemTrace(log);
+  }
+
+  /// Queries recorded system traces from local storage.
+  Future<List<SystemTraceLog>> getSystemTraces({
+    DateTime? from,
+    DateTime? to,
+    int? limit,
+    int? offset,
+  }) async {
+    if (!_isInitialized) return [];
+    return _storage.getSystemTraces(
       from: from,
       to: to,
       limit: limit,
