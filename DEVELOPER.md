@@ -181,6 +181,28 @@ Every major ecosystem action is safely mapped as a structured `SystemTraceLog` i
 
 ---
 
+## 🎛️ 6.5. Central Singleton API Reference & Functions Table
+
+Every public API offered by the `ApiLogger` singleton is mapped below:
+
+| Function | Signature / Parameter Variations | Return Type | Description |
+| :--- | :--- | :--- | :--- |
+| **`init`** | `({ApiLoggerConfig? config})` | `Future<void>` | Initializes the singleton, registers default retention policies, and opens SQLite connections. |
+| **`logApi`** | `(ApiLogEntry entry)` | `Future<void>` | Ingests and sanitizes an API request/response. Evaluates recursive redactions and zlib body compression. |
+| **`logNavigation`** | `({String? fromRoute, required String toRoute, Map<String, dynamic>? arguments})` | `Future<void>` | Records route transition details and arguments in history, dynamically updating the `currentRoute` getter. |
+| **`logSystemTrace`** | `(String eventType, Map<String, dynamic> data)` | `Future<void>` | Records structured telemetry entries (such as crashes, background tasks, geolocation permission checks, battery, RAM profiles). |
+| **`logHeatmapEvent`** | `({required double x, required double y, required double screenWidth, required double screenHeight, required String route, required DateTime timestamp})` | `Future<void>` | Stores absolute screen coordinates and layout aspect boundaries to compute proportional visual heatmap plots. |
+| **`getApiLogs`** | `({DateTime? from, DateTime? to, String? method, List<int>? statusCodes, String? searchQuery, int? minDurationMs, bool? hasError, int? limit, int? offset})` | `Future<List<ApiLogEntry>>` | Parameters-driven query for REST logs. Full-text search queries cover URLs, stringified bodies, and exceptions. |
+| **`getNavigationLogs`** | `({DateTime? from, DateTime? to, int? limit, int? offset})` | `Future<List<NavigationLog>>` | Queries logged page routing transitions chronologically. |
+| **`getSystemTraces`** | `({DateTime? from, DateTime? to, int? limit, int? offset})` | `Future<List<SystemTraceLog>>` | Queries chronological structured system diagnostics, lifecycles, and uncaught crash snapshots. |
+| **`getHeatmapEvents`** | `({String? route, DateTime? from, DateTime? to, int? limit, int? offset})` | `Future<List<HeatmapEvent>>` | Queries pointer-down coordinate events. Supports filtering by destination page route. |
+| **`getBreadcrumbTrail`**| `({int limit = 15})` | `Future<List<Map<String, dynamic>>>` | Aggregates and merges API, navigation, and system logs into a single chronological timeline list. |
+| **`cleanup`** | `()` | `Future<void>` | Manually triggers vacuum purges and file cleanups matching the standard log retention presets. |
+| **`clearAll`** | `()` | `Future<void>` | Drops all database tables and clears SQLite log histories safely. |
+| **`clearHeatmapEvents`**| `({DateTime? before, String? route})` | `Future<void>` | Deletes specific user tap coordinate logs based on time ranges and/or screen routes. |
+
+---
+
 ## 🚀 7. Troubleshooting & Verification
 
 For verifying compilation and testing changes inside the repository:

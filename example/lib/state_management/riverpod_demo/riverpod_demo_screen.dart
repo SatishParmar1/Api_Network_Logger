@@ -1,0 +1,191 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:api_network_logger/api_network_logger.dart';
+import '../../shared/demo_scaffold.dart';
+import 'counter_provider.dart';
+
+class RiverpodDemoScreen extends StatefulWidget {
+  const RiverpodDemoScreen({super.key});
+
+  @override
+  State<RiverpodDemoScreen> createState() => _RiverpodDemoScreenState();
+}
+
+class _RiverpodDemoScreenState extends State<RiverpodDemoScreen> {
+  List<Map<String, dynamic>> _breadcrumbs = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshBreadcrumbs();
+  }
+
+  Future<void> _refreshBreadcrumbs() async {
+    final trail = await ApiLogger.instance.getBreadcrumbTrail(limit: 5);
+    if (mounted) {
+      setState(() => _breadcrumbs = trail);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ProviderScope(
+      observers: [ApiLoggerProviderObserver()],
+      child: DemoScaffold(
+        title: 'Riverpod State Observer',
+        sourceTag: 'riverpod',
+        child: Consumer(
+          builder: (context, ref, _) {
+            final count = ref.watch(counterProvider);
+
+            return SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Status card
+                  Card(
+                    elevation: 0,
+                    color: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      side: const BorderSide(color: Colors.black12),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        children: [
+                          const Text(
+                            'RIVERPOD COUNTER STATE',
+                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.black45, letterSpacing: 1.1),
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            '$count',
+                            style: const TextStyle(fontSize: 48, fontWeight: FontWeight.w900, color: Color(0xFF2CAC5C)),
+                          ),
+                          const SizedBox(height: 16),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              IconButton(
+                                icon: const Icon(Icons.remove_rounded),
+                                style: IconButton.styleFrom(
+                                  backgroundColor: const Color(0xFFF1F5F9),
+                                  foregroundColor: Colors.black,
+                                ),
+                                onPressed: () {
+                                  ref.read(counterProvider.notifier).decrement();
+                                  showDemoSnackbar(context, 'riverpod_decrement');
+                                  Future.delayed(const Duration(milliseconds: 100), _refreshBreadcrumbs);
+                                },
+                              ),
+                              const SizedBox(width: 24),
+                              IconButton(
+                                icon: const Icon(Icons.add_rounded),
+                                style: IconButton.styleFrom(
+                                  backgroundColor: const Color(0xFF2CAC5C),
+                                  foregroundColor: Colors.white,
+                                ),
+                                onPressed: () {
+                                  ref.read(counterProvider.notifier).increment();
+                                  showDemoSnackbar(context, 'riverpod_increment');
+                                  Future.delayed(const Duration(milliseconds: 100), _refreshBreadcrumbs);
+                                },
+                              ),
+                            ],
+                          )
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Crash trigger card
+                  Card(
+                    elevation: 0,
+                    color: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      side: const BorderSide(color: Colors.black12),
+                    ),
+                    child: InkWell(
+                      onTap: () {
+                        try {
+                          ref.read(counterProvider.notifier).triggerError();
+                        } catch (e) {
+                          showDemoSnackbar(context, 'riverpod_error_caught');
+                          _refreshBreadcrumbs();
+                        }
+                      },
+                      borderRadius: BorderRadius.circular(16),
+                      child: const Padding(
+                        padding: EdgeInsets.all(16),
+                        child: Row(
+                          children: [
+                            Icon(Icons.bug_report_rounded, color: Colors.redAccent),
+                            SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('Simulate Riverpod Error', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.redAccent)),
+                                  SizedBox(height: 2),
+                                  Text('Triggers a method that throws StateError', style: TextStyle(fontSize: 10, color: Colors.black45)),
+                                ],
+                              ),
+                            ),
+                            Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.black26),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+
+                  // Breadcrumbs Panel
+                  const Text(
+                    'LAST 5 BREADCRUMBS TIMELINE',
+                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.black54, letterSpacing: 1.1),
+                  ),
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF0F172A),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: _breadcrumbs.isEmpty
+                        ? const Center(
+                            child: Text('No breadcrumbs recorded yet.', style: TextStyle(color: Colors.white30, fontSize: 11)),
+                          )
+                        : Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: _breadcrumbs.map((b) {
+                              return Padding(
+                                padding: const EdgeInsets.only(bottom: 8.0),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text('[${b['type']}] ', style: const TextStyle(fontFamily: 'monospace', fontSize: 10, color: Color(0xFF2CAC5C), fontWeight: FontWeight.bold)),
+                                    Expanded(
+                                      child: Text(
+                                        '${b['title']} - ${b['subtitle']}',
+                                        style: const TextStyle(fontSize: 10, color: Colors.white70),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            }).toList(),
+                          ),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
