@@ -43,7 +43,7 @@ It includes a draggable, glassmorphic visual debugging console that is **default
 Add `api_network_logger` to your `pubspec.yaml`:
 ```yaml
 dependencies:
-  api_network_logger: ^1.1.0
+  api_network_logger: ^2.0.0
 ```
 
 ### 2. Initialize (Idempotent)
