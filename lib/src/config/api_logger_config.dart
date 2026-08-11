@@ -50,6 +50,10 @@ class ApiLoggerConfig {
   /// Save memory and disk space by zlib-compressing bodies that exceed 10KB.
   final bool enableCompression;
 
+  /// Whether to show the floating debug green button overlay.
+  /// Defaults to `false` (default off). Developers can explicitly set it to true.
+  final bool showOverlay;
+
   /// A developer-defined storage adapter overriding the default SQLite db implementation.
   final LogStorage? customStorage;
 
@@ -81,6 +85,7 @@ class ApiLoggerConfig {
     this.logOfflineEvents = true,
     this.logNavigationEvents = true,
     this.enableCompression = true,
+    this.showOverlay = false,
     this.customStorage,
   });
 
@@ -97,6 +102,7 @@ class ApiLoggerConfig {
     bool? logOfflineEvents,
     bool? logNavigationEvents,
     bool? enableCompression,
+    bool? showOverlay,
     LogStorage? customStorage,
   }) {
     return ApiLoggerConfig(
@@ -111,6 +117,7 @@ class ApiLoggerConfig {
       logOfflineEvents: logOfflineEvents ?? this.logOfflineEvents,
       logNavigationEvents: logNavigationEvents ?? this.logNavigationEvents,
       enableCompression: enableCompression ?? this.enableCompression,
+      showOverlay: showOverlay ?? this.showOverlay,
       customStorage: customStorage ?? this.customStorage,
     );
   }

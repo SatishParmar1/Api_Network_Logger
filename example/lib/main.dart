@@ -7,6 +7,12 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:system_info2/system_info2.dart';
 import 'package:battery_plus/battery_plus.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:permission_handler/permission_handler.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:app_links/app_links.dart';
 import 'package:dio/dio.dart' as dio;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -157,6 +163,206 @@ class SystemTelemetryLogger {
   }
 }
 
+class ApiLoggerPicker {
+  static void logImagePicker(XFile? file) {
+    if (file == null) {
+      ApiLogger.instance.logSystemTrace('picker', {'type': 'image', 'status': 'cancelled'});
+      return;
+    }
+    ApiLogger.instance.logSystemTrace('picker', {
+      'type': 'image',
+      'status': 'selected',
+      'file_name': file.name,
+      'path': file.path,
+    });
+  }
+
+  static void logFilePicker(FilePickerResult? result) {
+    if (result == null) {
+      ApiLogger.instance.logSystemTrace('picker', {'type': 'file', 'status': 'cancelled'});
+      return;
+    }
+    final files = result.files.map((f) => {
+      'name': f.name,
+      'size': f.size,
+      'extension': f.extension,
+    }).toList();
+    ApiLogger.instance.logSystemTrace('picker', {
+      'type': 'file',
+      'status': 'selected',
+      'count': files.length,
+      'files': files,
+    });
+  }
+}
+
+class ApiLoggerShare {
+  static void logShareText(String text, {String? subject}) {
+    final preview = text.length > 100 ? '${text.substring(0, 100)}...' : text;
+    ApiLogger.instance.logSystemTrace('share', {
+      'type': 'text',
+      'length': text.length,
+      'preview': preview,
+      'subject': subject,
+      'timestamp': DateTime.now().toIso8601String(),
+    });
+  }
+
+  static void logShareFiles(List<XFile> files, {String? text, String? subject}) {
+    final filesMeta = files.map((f) => {
+      'name': f.name,
+      'mime_type': f.mimeType,
+    }).toList();
+    ApiLogger.instance.logSystemTrace('share', {
+      'type': 'files',
+      'count': files.length,
+      'files': filesMeta,
+      'text': text != null && text.length > 100 ? '${text.substring(0, 100)}...' : text,
+      'subject': subject,
+      'timestamp': DateTime.now().toIso8601String(),
+    });
+  }
+}
+
+class ApiLoggerScreenshot {
+  static void logScreenshot(String currentRoute) {
+    ApiLogger.instance.logSystemTrace('screenshot', {
+      'timestamp': DateTime.now().toIso8601String(),
+      'active_route': currentRoute,
+    });
+  }
+}
+
+class ApiLoggerWorkmanager {
+  static void logTaskStart(String uniqueName, String taskName) {
+    ApiLogger.instance.logSystemTrace('workmanager', {
+      'status': 'started',
+      'unique_name': uniqueName,
+      'task_name': taskName,
+      'timestamp': DateTime.now().toIso8601String(),
+    });
+  }
+
+  static void logTaskSuccess(String uniqueName, String taskName) {
+    ApiLogger.instance.logSystemTrace('workmanager', {
+      'status': 'success',
+      'unique_name': uniqueName,
+      'task_name': taskName,
+      'timestamp': DateTime.now().toIso8601String(),
+    });
+  }
+
+  static void logTaskFailure(String uniqueName, String taskName, String error) {
+    ApiLogger.instance.logSystemTrace('workmanager', {
+      'status': 'failed',
+      'unique_name': uniqueName,
+      'task_name': taskName,
+      'error': error,
+      'timestamp': DateTime.now().toIso8601String(),
+    });
+  }
+}
+
+class AppLifecycleLogger extends WidgetsBindingObserver {
+  AppLifecycleLogger._();
+  static final AppLifecycleLogger instance = AppLifecycleLogger._();
+
+  void start() {
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  void stop() {
+    WidgetsBinding.instance.removeObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    ApiLogger.instance.logSystemTrace('lifecycle', {
+      'state': state.toString().split('.').last,
+      'timestamp': DateTime.now().toIso8601String(),
+    });
+  }
+}
+
+class ApiLoggerCrashBridge {
+  static Future<void> forwardBreadcrumbsToSentryAndFirebase() async {
+    final trail = await ApiLogger.instance.getBreadcrumbTrail(limit: 15);
+    for (final event in trail) {
+      final message = '${event['type']} | ${event['title']} | ${event['subtitle']}';
+      debugPrint('[CrashBridge Sentry] Add breadcrumb: $message');
+      debugPrint('[CrashBridge Firebase] Log: $message');
+    }
+  }
+}
+
+class AppLinksLogger {
+  AppLinksLogger._();
+  static final AppLinksLogger instance = AppLinksLogger._();
+
+  StreamSubscription<Uri>? _subscription;
+
+  void start() {
+    _subscription?.cancel();
+    final appLinks = AppLinks();
+    _subscription = appLinks.uriLinkStream.listen((uri) {
+      ApiLogger.instance.logSystemTrace('deeplink', {
+        'uri': uri.toString(),
+        'path': uri.path,
+        'query_params': uri.queryParameters,
+        'timestamp': DateTime.now().toIso8601String(),
+      });
+    }, onError: (err) {
+      debugPrint('[AppLinksLogger] Error capturing deep link: $err');
+    });
+  }
+
+  void stop() {
+    _subscription?.cancel();
+    _subscription = null;
+  }
+}
+
+class ApiLoggerLocation {
+  static Future<void> logLocationFetch({bool optInCoords = false}) async {
+    try {
+      final permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) {
+        ApiLogger.instance.logSystemTrace('location', {
+          'status': 'denied_permission',
+          'permission': permission.toString().split('.').last,
+          'timestamp': DateTime.now().toIso8601String(),
+        });
+        return;
+      }
+
+      final position = await Geolocator.getCurrentPosition();
+      ApiLogger.instance.logSystemTrace('location', {
+        'status': 'success',
+        'permission': permission.toString().split('.').last,
+        'coordinates': optInCoords ? {'lat': position.latitude, 'lng': position.longitude} : 'opted_out',
+        'accuracy': position.accuracy,
+        'timestamp': DateTime.now().toIso8601String(),
+      });
+    } catch (e) {
+      ApiLogger.instance.logSystemTrace('location', {
+        'status': 'failed',
+        'error': e.toString(),
+        'timestamp': DateTime.now().toIso8601String(),
+      });
+    }
+  }
+}
+
+class ApiLoggerPermission {
+  static void logPermissionRequest(Permission permission, PermissionStatus status) {
+    ApiLogger.instance.logSystemTrace('permission', {
+      'permission': permission.toString().split('.').last,
+      'status': status.toString().split('.').last,
+      'timestamp': DateTime.now().toIso8601String(),
+    });
+  }
+}
+
 /// Global navigator key for notification navigation
 final GlobalKey<NavigatorState> navigatorKey = ApiLogger.instance.navigatorKey;
 bool? lastOfflineState;
@@ -170,10 +376,13 @@ void main() async {
       exportEndpoint: 'https://httpbin.org/post', // Mock endpoint for exporting
       redactedFields: ['password', 'token', 'cvv', 'secret'],
       redactedHeaders: ['Authorization', 'Cookie'],
+      showOverlay: true, // Explicitly enable overlay for active sandbox debugging
     ),
   );
 
   ConnectivityLogger.instance.start();
+  AppLifecycleLogger.instance.start();
+  AppLinksLogger.instance.start();
 
   // Capture session init telemetry once per session
   final initTrace = await SystemTelemetryLogger.instance.getFullTelemetry();

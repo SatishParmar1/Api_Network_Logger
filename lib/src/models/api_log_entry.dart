@@ -188,6 +188,25 @@ class ApiLogEntry {
     };
   }
 
+  /// Generates a runnable cURL command string for the API request.
+  String toCurlCommand() {
+    final buffer = StringBuffer('curl -X $method');
+    
+    // Append headers
+    requestHeaders.forEach((key, value) {
+      buffer.write(' -H "$key: $value"');
+    });
+
+    // Append body if present
+    if (requestBody != null && requestBody!.isNotEmpty && requestBody!.length < 10000) {
+      final escapedBody = requestBody!.replaceAll('"', '\\"').replaceAll('\n', ' ');
+      buffer.write(' -d "$escapedBody"');
+    }
+
+    buffer.write(' "$url"');
+    return buffer.toString();
+  }
+
   /// Create instance from standard JSON map
   factory ApiLogEntry.fromJson(Map<String, dynamic> json) {
     return ApiLogEntry(

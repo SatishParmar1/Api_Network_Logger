@@ -11,12 +11,12 @@ import '../models/navigation_log.dart';
 /// Tree-shaken out of production automatically unless [enableOverlay] is explicitly forced.
 class ApiLoggerOverlay extends StatefulWidget {
   final Widget child;
-  final bool enableOverlay;
+  final bool? enableOverlay;
 
   const ApiLoggerOverlay({
     super.key,
     required this.child,
-    this.enableOverlay = kDebugMode,
+    this.enableOverlay,
   });
 
   @override
@@ -37,7 +37,8 @@ class _ApiLoggerOverlayState extends State<ApiLoggerOverlay> {
 
   @override
   Widget build(BuildContext context) {
-    if (!widget.enableOverlay) {
+    final isEnabled = widget.enableOverlay ?? ApiLogger.instance.config.showOverlay;
+    if (!isEnabled) {
       return widget.child;
     }
 

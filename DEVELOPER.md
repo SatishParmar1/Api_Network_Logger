@@ -122,6 +122,21 @@ The package captures comprehensive device metrics divided into static and dynami
 > 🧠 **Developer Directive**: Optional telemetry packages (`package_info_plus`, `device_info_plus`, `system_info2`, `battery_plus`) are **NOT** added directly into the package's dependencies to keep the package lightweight and publishable with zero third-party dependencies. Instead, tracking wrappers are registered natively in the application layer and map telemetry outputs directly into the DB storage using:
 > `ApiLogger.instance.logSystemTrace(eventType, data)`
 
+### 🌐 Ecosystem Event Trace Mappings (eventType)
+
+Every major ecosystem action is safely mapped as a structured `SystemTraceLog` inside the `system_traces` table. Here is the canonical list of standard event types and their metadata payloads:
+
+| Event Type (`eventType`) | Target Package | Captured Metadata Payload |
+| :--- | :--- | :--- |
+| `'picker'` | `image_picker`, `file_picker` | Event status (selected/cancelled), file names, extensions, path descriptors (never raw file bytes). |
+| `'share'` | `share_plus` | Share category (text/files), preview of text, shared file names and extensions (never the raw files). |
+| `'screenshot'` | Native callbacks | Recorded timestamp, active page route context at the exact moment of screenshot capture. |
+| `'workmanager'` | `workmanager` | Background task lifecycle states (`started`, `success`, `failed`), task name, and failure exceptions. |
+| `'lifecycle'` | WidgetsBinding | Application foreground, background, resumed, and paused state transitions. |
+| `'deeplink'` | `app_links`, `uni_links` | Complete incoming Deep Link URI, path queries, and query parameters. |
+| `'location'` | `geolocator`, `location` | Permission state checks, geofetch statuses (`success`/`failed`), and opt-in coordinates (zero permission popups are triggered). |
+| `'permission'` | `permission_handler` | Specific permission requested, user response status (`granted`, `denied`, `permanently_denied`). |
+
 ---
 
 ## 💾 6. Database Schema Design (SQLite V1)

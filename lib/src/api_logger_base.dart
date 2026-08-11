@@ -246,6 +246,53 @@ class ApiLogger {
     );
   }
 
+  /// Retrieves an aggregated chronological breadcrumb trail of the last [limit] events
+  /// (API logs, navigation route changes, and system traces).
+  Future<List<Map<String, dynamic>>> getBreadcrumbTrail({int limit = 15}) async {
+    if (!_isInitialized) return [];
+
+    final apis = await getApiLogs(limit: limit);
+    final navs = await getNavigationLogs(limit: limit);
+    final traces = await getSystemTraces(limit: limit);
+
+    final trail = <Map<String, dynamic>>[];
+
+    for (final api in apis) {
+      trail.add({
+        'timestamp': api.timestamp,
+        'type': 'API',
+        'title': '${api.method} ${api.url}',
+        'subtitle': 'Status: ${api.statusCode ?? "ERR"} • Latency: ${api.durationMs}ms',
+      });
+    }
+
+    for (final nav in navs) {
+      trail.add({
+        'timestamp': nav.timestamp,
+        'type': 'NAV',
+        'title': 'Navigation to: ${nav.toRoute}',
+        'subtitle': 'From: ${nav.fromRoute ?? "Initial Launch"}',
+      });
+    }
+
+    for (final trace in traces) {
+      trail.add({
+        'timestamp': trace.timestamp,
+        'type': 'SYSTEM',
+        'title': 'System Trace: ${trace.eventType.toUpperCase()}',
+        'subtitle': trace.eventType == 'error_crash' ? 'App crashed or error caught.' : 'System initialization.',
+      });
+    }
+
+    // Sort by timestamp newest first
+    trail.sort((a, b) => (b['timestamp'] as DateTime).compareTo(a['timestamp'] as DateTime));
+
+    if (trail.length > limit) {
+      return trail.sublist(0, limit);
+    }
+    return trail;
+  }
+
   /// Triggers a manual purge of all logs older than the active retention cutoff.
   Future<void> cleanup() async {
     if (!_isInitialized) return;
