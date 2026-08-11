@@ -422,7 +422,7 @@ class MyApp extends StatelessWidget {
         ),
         scaffoldBackgroundColor: const Color(0xFFF1F5F9),
       ),
-      builder: (context, child) => ApiLoggerOverlay(child: child!),
+      builder: (context, child) => ApiLoggerOverlay(child: HeatmapListener(child: child!)),
       // Register navigator observer to automatically log page transitions
       navigatorObservers: [ApiLoggerNavigatorObserver()],
       home: const HomeScreen(),
@@ -560,6 +560,91 @@ class _HomeScreenState extends State<HomeScreen> {
                   _showResultSnackBar('Offline simulation state toggled: ${val ? 'ON' : 'OFF'}');
                 },
               ),
+            ),
+            const SizedBox(height: 24),
+
+            // Ecosystem Adapters Section
+            const Text(
+              'TEST ECOSYSTEM ADAPTERS',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: Color(0xFF64748B), letterSpacing: 1.2),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: _buildActionCard(
+                    title: 'Pick File/Image',
+                    description: 'Simulates picking file/image and logs metadata only',
+                    icon: Icons.photo_library_rounded,
+                    iconColor: Colors.deepPurple,
+                    buttonText: 'Trigger Picker',
+                    onTap: _testPickerLogging,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _buildActionCard(
+                    title: 'Share Content',
+                    description: 'Simulates share_plus and logs share metadata',
+                    icon: Icons.share_rounded,
+                    iconColor: Colors.teal,
+                    buttonText: 'Trigger Share',
+                    onTap: _testShareLogging,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: _buildActionCard(
+                    title: 'Fetch Location',
+                    description: 'Checks and logs location permissions & opt-in coords',
+                    icon: Icons.location_on_rounded,
+                    iconColor: Colors.pink,
+                    buttonText: 'Trigger Location',
+                    onTap: _testLocationLogging,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _buildActionCard(
+                    title: 'Request Camera',
+                    description: 'Triggers permission request and logs camera status',
+                    icon: Icons.camera_alt_rounded,
+                    iconColor: Colors.orange,
+                    buttonText: 'Trigger Permission',
+                    onTap: _testPermissionLogging,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: _buildActionCard(
+                    title: 'Workmanager Task',
+                    description: 'Simulates Workmanager start, success and failure loops',
+                    icon: Icons.schedule_rounded,
+                    iconColor: Colors.blueAccent,
+                    buttonText: 'Trigger Task',
+                    onTap: _testWorkmanagerLogging,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _buildActionCard(
+                    title: 'Uncaught Exception',
+                    description: 'Throws a simulated uncaught error to log RAM/battery specs',
+                    icon: Icons.bug_report_rounded,
+                    iconColor: Colors.redAccent,
+                    buttonText: 'Throw Exception',
+                    onTap: _testUncaughtExceptionLogging,
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 24),
 
@@ -858,6 +943,42 @@ class _HomeScreenState extends State<HomeScreen> {
     ]);
 
     _showResultSnackBar('All 5 concurrent requests logged successfully!');
+  }
+
+  void _testPickerLogging() {
+    ApiLoggerPicker.logImagePicker(XFile('mock_tractal_logo.png'));
+    _showResultSnackBar('Logged image picker metadata: mock_tractal_logo.png');
+  }
+
+  void _testShareLogging() {
+    ApiLoggerShare.logShareText('Tractal DevConsole: Sharing system telemetry insights!');
+    _showResultSnackBar('Logged sharing event: Text length: 47');
+  }
+
+  void _testLocationLogging() async {
+    await ApiLoggerLocation.logLocationFetch(optInCoords: true);
+    _showResultSnackBar('Checked location permissions & logged fetch status!');
+  }
+
+  void _testPermissionLogging() async {
+    final status = await Permission.camera.status;
+    ApiLoggerPermission.logPermissionRequest(Permission.camera, status);
+    _showResultSnackBar('Logged Permission state: camera -> ${status.name}');
+  }
+
+  void _testWorkmanagerLogging() {
+    const taskName = 'sync_tally_ledger';
+    const uniqueId = 'task_tx_9982';
+    ApiLoggerWorkmanager.logTaskStart(uniqueId, taskName);
+    ApiLoggerWorkmanager.logTaskSuccess(uniqueId, taskName);
+    _showResultSnackBar('Logged simulated background task sync cycle successfully!');
+  }
+
+  void _testUncaughtExceptionLogging() {
+    _showResultSnackBar('Throwing uncaught StateError in 1 second...');
+    Timer(const Duration(seconds: 1), () {
+      throw StateError('Tractal simulated uncaught exception for RAM/Battery diagnostics!');
+    });
   }
 
   void _showResultSnackBar(String msg) {
@@ -1232,9 +1353,11 @@ class DeveloperLogsProvider extends ChangeNotifier {
   List<ApiLogEntry> _apiLogs = [];
   List<NavigationLog> _navLogs = [];
   List<SystemTraceLog> _systemTraces = [];
+  List<HeatmapEvent> _heatmapEvents = [];
   bool _isLoadingApis = false;
   bool _isLoadingNavs = false;
   bool _isLoadingSystem = false;
+  bool _isLoadingHeatmap = false;
   bool _hasMoreApis = true;
   bool _hasMoreNavs = true;
   bool _hasMoreSystem = true;
@@ -1242,6 +1365,11 @@ class DeveloperLogsProvider extends ChangeNotifier {
   int _navOffset = 0;
   int _systemOffset = 0;
   final int _limit = 20;
+
+  // Heatmap Filtering States
+  String _selectedHeatmapRoute = 'All';
+  String _heatmapTimeRange = 'All'; // 'All', '1 Hour', '24 Hours', '7 Days'
+  String _heatmapSearchQuery = '';
 
   // Telemetry stats
   int _totalCalls = 0;
@@ -1265,12 +1393,84 @@ class DeveloperLogsProvider extends ChangeNotifier {
   List<ApiLogEntry> get apiLogs => _apiLogs;
   List<NavigationLog> get navLogs => _navLogs;
   List<SystemTraceLog> get systemTraces => _systemTraces;
+  List<HeatmapEvent> get heatmapEvents => _heatmapEvents;
   bool get isLoadingApis => _isLoadingApis;
   bool get isLoadingNavs => _isLoadingNavs;
   bool get isLoadingSystem => _isLoadingSystem;
+  bool get isLoadingHeatmap => _isLoadingHeatmap;
   bool get hasMoreApis => _hasMoreApis;
   bool get hasMoreNavs => _hasMoreNavs;
   bool get hasMoreSystem => _hasMoreSystem;
+
+  // Heatmap Getters
+  String get selectedHeatmapRoute => _selectedHeatmapRoute;
+  String get heatmapTimeRange => _heatmapTimeRange;
+  String get heatmapSearchQuery => _heatmapSearchQuery;
+
+  List<HeatmapEvent> get filteredHeatmapEvents {
+    var list = List<HeatmapEvent>.from(_heatmapEvents);
+    if (_selectedHeatmapRoute != 'All') {
+      list = list.where((e) => e.route == _selectedHeatmapRoute).toList();
+    }
+    if (_heatmapTimeRange != 'All') {
+      final cutoff = _calculateHeatmapCutoff();
+      if (cutoff != null) {
+        list = list.where((e) => e.timestamp.isAfter(cutoff)).toList();
+      }
+    }
+    return list;
+  }
+
+  List<String> get uniqueHeatmapRoutes {
+    final routes = _heatmapEvents.map((e) => e.route).toSet().toList();
+    routes.sort();
+    return routes;
+  }
+
+  List<String> get filteredUniqueHeatmapRoutes {
+    final list = uniqueHeatmapRoutes;
+    if (_heatmapSearchQuery.trim().isEmpty) return list;
+    return list.where((r) => r.toLowerCase().contains(_heatmapSearchQuery.toLowerCase().trim())).toList();
+  }
+
+  void setSelectedHeatmapRoute(String val) {
+    _selectedHeatmapRoute = val;
+    notifyListeners();
+  }
+
+  void setHeatmapTimeRange(String val) {
+    _heatmapTimeRange = val;
+    notifyListeners();
+  }
+
+  void setHeatmapSearchQuery(String val) {
+    _heatmapSearchQuery = val;
+    notifyListeners();
+  }
+
+  Future<void> deleteHeatmapsFiltered() async {
+    final cutoff = _calculateHeatmapCutoff();
+    await ApiLogger.instance.clearHeatmapEvents(
+      before: cutoff,
+      route: _selectedHeatmapRoute == 'All' ? null : _selectedHeatmapRoute,
+    );
+    // Reload state after deletion
+    _heatmapEvents = await ApiLogger.instance.getHeatmapEvents();
+    notifyListeners();
+  }
+
+  DateTime? _calculateHeatmapCutoff() {
+    switch (_heatmapTimeRange) {
+      case '1 Hour':
+        return DateTime.now().subtract(const Duration(hours: 1));
+      case '24 Hours':
+        return DateTime.now().subtract(const Duration(hours: 24));
+      case '7 Days':
+        return DateTime.now().subtract(const Duration(days: 7));
+      default:
+        return null;
+    }
+  }
   int get totalCalls => _totalCalls;
   double get successRate => _successRate;
   double get avgDuration => _avgDuration;
@@ -1329,6 +1529,7 @@ class DeveloperLogsProvider extends ChangeNotifier {
     _isLoadingApis = true;
     _isLoadingNavs = true;
     _isLoadingSystem = true;
+    _isLoadingHeatmap = true;
     _apiOffset = 0;
     _navOffset = 0;
     _systemOffset = 0;
@@ -1410,12 +1611,16 @@ class DeveloperLogsProvider extends ChangeNotifier {
       if (systemLogs.length < _limit) {
         _hasMoreSystem = false;
       }
+
+      // 5. Fetch Heatmap Events
+      _heatmapEvents = await ApiLogger.instance.getHeatmapEvents();
     } catch (e) {
       debugPrint("Error fetching initial developer logs: $e");
     } finally {
       _isLoadingApis = false;
       _isLoadingNavs = false;
       _isLoadingSystem = false;
+      _isLoadingHeatmap = false;
       notifyListeners();
     }
   }
@@ -1602,7 +1807,7 @@ class _DeveloperAppLogViewerBodyState extends State<_DeveloperAppLogViewerBody> 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
+    _tabController = TabController(length: 4, vsync: this);
     _tabController.addListener(() {
       if (!_tabController.indexIsChanging) {
         context.read<DeveloperLogsProvider>().setTabIndex(_tabController.index);
@@ -1661,6 +1866,7 @@ class _DeveloperAppLogViewerBodyState extends State<_DeveloperAppLogViewerBody> 
                 ApiLogsTabListView(),
                 NavLogsTabListView(),
                 SystemTracesTabListView(),
+                UserHeatmapTabListView(),
               ],
             ),
           ),
@@ -1701,6 +1907,14 @@ class _DeveloperAppLogViewerBodyState extends State<_DeveloperAppLogViewerBody> 
                 child: const Tab(
                   icon: Icon(Icons.analytics_rounded, size: 20),
                   text: 'System Trace',
+                ),
+              ),
+              Transform(
+                alignment: Alignment.center,
+                transform: Matrix4.rotationX(3.14159),
+                child: const Tab(
+                  icon: Icon(Icons.map_rounded, size: 20),
+                  text: 'User Heatmap',
                 ),
               ),
             ],
@@ -2717,6 +2931,599 @@ void _showSystemTraceDetailBottomSheet(BuildContext context, SystemTraceLog entr
         },
       );
     },
+  );
+}
+
+class UserHeatmapTabListView extends StatefulWidget {
+  const UserHeatmapTabListView({super.key});
+
+  @override
+  State<UserHeatmapTabListView> createState() => _UserHeatmapTabListViewState();
+}
+
+class _UserHeatmapTabListViewState extends State<UserHeatmapTabListView> {
+  @override
+  Widget build(BuildContext context) {
+    return Consumer<DeveloperLogsProvider>(
+      builder: (context, provider, child) {
+        final events = provider.heatmapEvents;
+        final filteredEvents = provider.filteredHeatmapEvents;
+
+        if (events.isEmpty && provider.isLoadingHeatmap) {
+          return const Center(child: CircularProgressIndicator(color: Color(0xFF2CAC5C)));
+        }
+
+        if (events.isEmpty) {
+          return Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF64748B).withAlpha(15),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(Icons.map_rounded, size: 40, color: Color(0xFF64748B)),
+                ),
+                const SizedBox(height: 16),
+                const Text(
+                  'No heatmap events captured yet.',
+                  style: TextStyle(color: Color(0xFF64748B), fontSize: 14, fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Wrap widgets in HeatmapListener to capture taps!',
+                  style: TextStyle(color: Color(0xFF64748B), fontSize: 11),
+                ),
+              ],
+            ),
+          );
+        }
+
+        const double simWidth = 260;
+        const double simHeight = 520;
+
+        return Scaffold(
+          backgroundColor: Colors.transparent,
+          body: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                child: Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withAlpha(5),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
+                      )
+                    ],
+                    border: Border.all(color: Colors.black.withAlpha(8)),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          height: 38,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF1F5F9),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: DropdownButtonHideUnderline(
+                            child: DropdownButton<String>(
+                              value: provider.heatmapTimeRange,
+                              icon: const Icon(Icons.arrow_drop_down, color: Color(0xFF64748B), size: 18),
+                              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                              items: ['All', '1 Hour', '24 Hours', '7 Days'].map((val) {
+                                return DropdownMenuItem<String>(
+                                  value: val,
+                                  child: Text('Time: $val'),
+                                );
+                              }).toList(),
+                              onChanged: (val) {
+                                if (val != null) provider.setHeatmapTimeRange(val);
+                              },
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+
+                      Expanded(
+                        child: InkWell(
+                          onTap: () => _showRoutePickerBottomSheet(context, provider),
+                          borderRadius: BorderRadius.circular(10),
+                          child: Container(
+                            height: 38,
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFE0F2FE),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: const Color(0xFF38BDF8).withAlpha(100)),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(Icons.map_rounded, size: 14, color: Color(0xFF0369A1)),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    provider.selectedHeatmapRoute == 'All' ? 'All Routes' : provider.selectedHeatmapRoute,
+                                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF0369A1)),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                const Icon(Icons.keyboard_arrow_down_rounded, size: 14, color: Color(0xFF0369A1)),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+
+                      IconButton(
+                        icon: const Icon(Icons.delete_sweep_rounded, color: Color(0xFFEF4444)),
+                        tooltip: 'Clear Filtered Taps',
+                        onPressed: () => _showClearConfirmationDialog(context, provider),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                  child: Center(
+                    child: Column(
+                      children: [
+                        const Text(
+                          'SIMULATED VISUAL TAP HEATMAP',
+                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF64748B), letterSpacing: 1.1),
+                        ),
+                        const SizedBox(height: 12),
+                        
+                        Container(
+                          width: simWidth,
+                          height: simHeight,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF0F172A),
+                            borderRadius: BorderRadius.circular(36),
+                            border: Border.all(color: Colors.grey.shade300, width: 8),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withAlpha(20),
+                                blurRadius: 16,
+                                spreadRadius: 4,
+                              )
+                            ],
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(28),
+                            child: Stack(
+                              children: [
+                                Positioned.fill(
+                                  child: GridPaper(
+                                    color: Colors.white.withAlpha(15),
+                                    interval: 40,
+                                    divisions: 2,
+                                    subdivisions: 1,
+                                  ),
+                                ),
+                                
+                                Align(
+                                  alignment: Alignment.topCenter,
+                                  child: Container(
+                                    margin: const EdgeInsets.only(top: 8),
+                                    width: 80,
+                                    height: 16,
+                                    decoration: BoxDecoration(
+                                      color: Colors.grey.shade800,
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                  ),
+                                ),
+
+                                ...filteredEvents.map((event) {
+                                  final double widthRatio = simWidth / (event.screenWidth > 0 ? event.screenWidth : 360);
+                                  final double heightRatio = simHeight / (event.screenHeight > 0 ? event.screenHeight : 720);
+                                  final double mappedX = event.x * widthRatio;
+                                  final double mappedY = event.y * heightRatio;
+
+                                  return Positioned(
+                                    left: mappedX - 16,
+                                    top: mappedY - 16,
+                                    child: Tooltip(
+                                      message: 'Route: ${event.route}',
+                                      child: InkWell(
+                                        onTap: () => _showHeatmapPointDetailBottomSheet(context, event),
+                                        borderRadius: BorderRadius.circular(20),
+                                        child: Container(
+                                          width: 32,
+                                          height: 32,
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFF10B981).withAlpha(100),
+                                            shape: BoxShape.circle,
+                                            border: Border.all(color: const Color(0xFF2CAC5C).withAlpha(180), width: 1.5),
+                                          ),
+                                          child: Center(
+                                            child: Container(
+                                              width: 8,
+                                              height: 8,
+                                              decoration: const BoxDecoration(
+                                                color: Color(0xFF2CAC5C),
+                                                shape: BoxShape.circle,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                }),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          'Displaying ${filteredEvents.length} of ${events.length} tap events.',
+                          style: const TextStyle(fontSize: 11, color: Color(0xFF64748B), fontWeight: FontWeight.bold),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          floatingActionButton: FloatingActionButton(
+            mini: true,
+            backgroundColor: const Color(0xFF2CAC5C),
+            onPressed: () => _showAllHeatmapsBottomSheet(context, filteredEvents),
+            child: const Icon(Icons.list_alt_rounded, color: Colors.white),
+          ),
+        );
+      },
+    );
+  }
+}
+
+void _showClearConfirmationDialog(BuildContext context, DeveloperLogsProvider provider) {
+  showDialog(
+    context: context,
+    builder: (context) {
+      return AlertDialog(
+        title: const Text('Clear Filtered Heatmaps?', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+        content: Text(
+          'This will permanently delete heatmap logs matching:\n\n'
+          '• Route: ${provider.selectedHeatmapRoute == 'All' ? 'All Routes' : provider.selectedHeatmapRoute}\n'
+          '• Timeframe: ${provider.heatmapTimeRange == 'All' ? 'All Time' : 'Older than ${provider.heatmapTimeRange}'}',
+          style: const TextStyle(fontSize: 13, height: 1.4),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel', style: TextStyle(color: Color(0xFF64748B))),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444)),
+            onPressed: () async {
+              await provider.deleteHeatmapsFiltered();
+              if (context.mounted) {
+                Navigator.pop(context);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Filtered heatmap events cleared successfully!'), backgroundColor: Color(0xFFEF4444)),
+                );
+              }
+            },
+            child: const Text('Clear', style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      );
+    },
+  );
+}
+
+void _showRoutePickerBottomSheet(BuildContext context, DeveloperLogsProvider provider) {
+  provider.setHeatmapSearchQuery(''); // Reset search
+  showModalBottomSheet(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (context) {
+      return DraggableScrollableSheet(
+        initialChildSize: 0.75,
+        minChildSize: 0.5,
+        maxChildSize: 0.95,
+        builder: (context, scrollController) {
+          return AnimatedBuilder(
+            animation: provider,
+            builder: (context, _) {
+              final filteredRoutes = provider.filteredUniqueHeatmapRoutes;
+
+              return Container(
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+                ),
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  children: [
+                    Container(
+                      width: 48,
+                      height: 5,
+                      decoration: BoxDecoration(
+                        color: Colors.grey.withAlpha(50),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
+                    Row(
+                      children: [
+                        const Icon(Icons.map_rounded, color: Color(0xFF0369A1), size: 22),
+                        const SizedBox(width: 10),
+                        const Text(
+                          'Select Screen Route',
+                          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: Color(0xFF0F172A)),
+                        ),
+                        const Spacer(),
+                        IconButton(
+                          icon: const Icon(Icons.close_rounded, color: Color(0xFF64748B)),
+                          onPressed: () => Navigator.pop(context),
+                        ),
+                      ],
+                    ),
+                    const Divider(),
+                    const SizedBox(height: 10),
+
+                    Container(
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF1F5F9),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: Colors.black.withAlpha(5)),
+                      ),
+                      child: TextField(
+                        onChanged: provider.setHeatmapSearchQuery,
+                        style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                        decoration: InputDecoration(
+                          prefixIcon: const Icon(Icons.search_rounded, color: Color(0xFF64748B), size: 18),
+                          suffixIcon: provider.heatmapSearchQuery.isNotEmpty
+                              ? IconButton(
+                                  icon: const Icon(Icons.clear_rounded, color: Color(0xFF64748B), size: 14),
+                                  onPressed: () => provider.setHeatmapSearchQuery(''),
+                                )
+                              : null,
+                          hintText: 'Search route names...',
+                          hintStyle: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B), fontWeight: FontWeight.normal),
+                          border: InputBorder.none,
+                          contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
+                    Expanded(
+                      child: ListView(
+                        controller: scrollController,
+                        children: [
+                          ListTile(
+                            leading: Container(
+                              padding: const EdgeInsets.all(8),
+                              decoration: const BoxDecoration(color: Color(0xFFF1F5F9), shape: BoxShape.circle),
+                              child: const Icon(Icons.all_inclusive, size: 16, color: Color(0xFF0F172A)),
+                            ),
+                            title: const Text('Show All Routes Combined', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                            selected: provider.selectedHeatmapRoute == 'All',
+                            selectedTileColor: const Color(0xFF2CAC5C).withAlpha(15),
+                            selectedColor: const Color(0xFF2CAC5C),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            onTap: () {
+                              provider.setSelectedHeatmapRoute('All');
+                              Navigator.pop(context);
+                            },
+                          ),
+                          const Divider(height: 20),
+
+                          if (filteredRoutes.isEmpty)
+                            const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 40),
+                              child: Center(
+                                child: Text('No matching screen routes.', style: TextStyle(color: Color(0xFF64748B), fontSize: 12.5)),
+                              ),
+                            )
+                          else
+                            ...filteredRoutes.map((route) {
+                              final isSelected = provider.selectedHeatmapRoute == route;
+
+                              return Padding(
+                                padding: const EdgeInsets.only(bottom: 6),
+                                child: ListTile(
+                                  leading: Container(
+                                    padding: const EdgeInsets.all(8),
+                                    decoration: BoxDecoration(
+                                      color: isSelected ? const Color(0xFFD1FAE5) : const Color(0xFFF1F5F9),
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: Icon(Icons.ads_click_rounded, size: 16, color: isSelected ? const Color(0xFF2CAC5C) : const Color(0xFF0369A1)),
+                                  ),
+                                  title: Text(route, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5)),
+                                  selected: isSelected,
+                                  selectedTileColor: const Color(0xFF2CAC5C).withAlpha(15),
+                                  selectedColor: const Color(0xFF2CAC5C),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                  onTap: () {
+                                    provider.setSelectedHeatmapRoute(route);
+                                    Navigator.pop(context);
+                                  },
+                                ),
+                              );
+                            }),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          );
+        },
+      );
+    },
+  );
+}
+
+void _showHeatmapPointDetailBottomSheet(BuildContext context, HeatmapEvent event) {
+  showModalBottomSheet(
+    context: context,
+    backgroundColor: Colors.transparent,
+    builder: (context) {
+      return Container(
+        padding: const EdgeInsets.all(20),
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.ads_click_rounded, color: Color(0xFF2CAC5C), size: 24),
+                const SizedBox(width: 12),
+                const Text(
+                  'Tap Coordinate Trace',
+                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: Color(0xFF0F172A)),
+                ),
+                const Spacer(),
+                IconButton(
+                  icon: const Icon(Icons.close_rounded, color: Color(0xFF64748B)),
+                  onPressed: () => Navigator.pop(context),
+                ),
+              ],
+            ),
+            const Divider(),
+            const SizedBox(height: 10),
+            _buildHeatmapDetailRow('Screen Location', 'X: ${event.x.toStringAsFixed(1)} • Y: ${event.y.toStringAsFixed(1)}'),
+            _buildHeatmapDetailRow('Original Screen Sizing', '${event.screenWidth.toStringAsFixed(0)} x ${event.screenHeight.toStringAsFixed(0)}'),
+            _buildHeatmapDetailRow('Active Route', event.route),
+            _buildHeatmapDetailRow('Timestamp', event.timestamp.toIso8601String()),
+            const SizedBox(height: 16),
+          ],
+        ),
+      );
+    },
+  );
+}
+
+void _showAllHeatmapsBottomSheet(BuildContext context, List<HeatmapEvent> events) {
+  showModalBottomSheet(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (context) {
+      return DraggableScrollableSheet(
+        initialChildSize: 0.8,
+        minChildSize: 0.6,
+        maxChildSize: 0.95,
+        builder: (context, scrollController) {
+          return Container(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+            ),
+            child: Column(
+              children: [
+                Container(
+                  width: 48,
+                  height: 5,
+                  decoration: BoxDecoration(
+                    color: Colors.grey.withAlpha(50),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+                const SizedBox(height: 16),
+
+                Row(
+                  children: [
+                    const Icon(Icons.list_alt_rounded, color: Color(0xFF2CAC5C), size: 24),
+                    const SizedBox(width: 12),
+                    const Text(
+                      'All Heatmap Logs',
+                      style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: Color(0xFF0F172A)),
+                    ),
+                    const Spacer(),
+                    IconButton(
+                      icon: const Icon(Icons.close_rounded, color: Color(0xFF64748B)),
+                      onPressed: () => Navigator.pop(context),
+                    ),
+                  ],
+                ),
+                const Divider(),
+
+                Expanded(
+                  child: ListView.builder(
+                    controller: scrollController,
+                    itemCount: events.length,
+                    itemBuilder: (context, index) {
+                      final item = events[index];
+                      return Card(
+                        elevation: 0,
+                        margin: const EdgeInsets.only(bottom: 8),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          side: BorderSide(color: Colors.grey.shade200),
+                        ),
+                        child: ListTile(
+                          leading: const CircleAvatar(
+                            backgroundColor: Color(0xFFE0F2FE),
+                            child: Icon(Icons.ads_click_rounded, color: Color(0xFF0369A1), size: 18),
+                          ),
+                          title: Text(
+                            'Point: X:${item.x.toStringAsFixed(0)} Y:${item.y.toStringAsFixed(0)}',
+                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                          ),
+                          subtitle: Text(
+                            'Route: ${item.route} • Sizing: ${item.screenWidth.toStringAsFixed(0)}x${item.screenHeight.toStringAsFixed(0)}',
+                            style: const TextStyle(fontSize: 11, color: Colors.black54),
+                          ),
+                          trailing: Text(
+                            '${item.timestamp.hour}:${item.timestamp.minute.toString().padLeft(2, '0')}',
+                            style: const TextStyle(fontSize: 10, color: Colors.black45),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      );
+    },
+  );
+}
+
+Widget _buildHeatmapDetailRow(String label, String value) {
+  return Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(label, style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+        Text(value, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF0F172A), fontFamily: 'monospace')),
+      ],
+    ),
   );
 }
 

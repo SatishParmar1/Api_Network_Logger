@@ -5,6 +5,7 @@ import 'package:sqflite/sqflite.dart';
 import '../models/api_log_entry.dart';
 import '../models/navigation_log.dart';
 import '../models/system_trace_log.dart';
+import '../models/heatmap_event.dart';
 import 'log_storage.dart';
 
 /// Standard SQLite backed LogStorage implementation.
@@ -15,12 +16,13 @@ class SqfliteLogStorage implements LogStorage {
   Future<void> _lock = Future.value();
 
   static const String _dbName = 'api_logger_flutter.db';
-  static const int _dbVersion = 2;
+  static const int _dbVersion = 3;
 
   // Table names
   static const String tableApiLogs = 'api_logs';
   static const String tableNavigationLogs = 'navigation_logs';
   static const String tableSystemTraces = 'system_traces';
+  static const String tableHeatmapEvents = 'heatmap_events';
 
   /// Serializes database transactions to guarantee concurrency safety.
   Future<T> _enqueue<T>(Future<T> Function() action) {
@@ -105,6 +107,20 @@ class SqfliteLogStorage implements LogStorage {
     await db.execute('CREATE INDEX idx_api_logs_timestamp ON $tableApiLogs (timestamp)');
     await db.execute('CREATE INDEX idx_nav_logs_timestamp ON $tableNavigationLogs (timestamp)');
     await db.execute('CREATE INDEX idx_system_traces_timestamp ON $tableSystemTraces (timestamp)');
+
+    // Heatmap Events table
+    await db.execute('''
+      CREATE TABLE $tableHeatmapEvents (
+        id TEXT PRIMARY KEY,
+        x REAL NOT NULL,
+        y REAL NOT NULL,
+        screen_width REAL NOT NULL,
+        screen_height REAL NOT NULL,
+        route TEXT NOT NULL,
+        timestamp TEXT NOT NULL
+      )
+    ''');
+    await db.execute('CREATE INDEX idx_heatmap_events_timestamp ON $tableHeatmapEvents (timestamp)');
     
     // Index for filtering on methods/status_codes
     await db.execute('CREATE INDEX idx_api_logs_method ON $tableApiLogs (method)');
@@ -127,6 +143,25 @@ class SqfliteLogStorage implements LogStorage {
         developer.log('API Logger: Database successfully upgraded to V2. Created system_traces table.');
       } catch (e, stack) {
         developer.log('API Logger: Failed to upgrade database to V2.', error: e, stackTrace: stack);
+      }
+    }
+    if (oldVersion < 3) {
+      try {
+        await db.execute('''
+          CREATE TABLE IF NOT EXISTS $tableHeatmapEvents (
+            id TEXT PRIMARY KEY,
+            x REAL NOT NULL,
+            y REAL NOT NULL,
+            screen_width REAL NOT NULL,
+            screen_height REAL NOT NULL,
+            route TEXT NOT NULL,
+            timestamp TEXT NOT NULL
+          )
+        ''');
+        await db.execute('CREATE INDEX IF NOT EXISTS idx_heatmap_events_timestamp ON $tableHeatmapEvents (timestamp)');
+        developer.log('API Logger: Database successfully upgraded to V3. Created heatmap_events table.');
+      } catch (e, stack) {
+        developer.log('API Logger: Failed to upgrade database to V3.', error: e, stackTrace: stack);
       }
     }
   }
@@ -178,6 +213,23 @@ class SqfliteLogStorage implements LogStorage {
         );
       } catch (e, stack) {
         developer.log('API Logger: Failed to insert system trace log.', error: e, stackTrace: stack);
+      }
+    });
+  }
+
+  @override
+  Future<void> insertHeatmapEvent(HeatmapEvent entry) async {
+    await _enqueue(() async {
+      final db = _database;
+      if (db == null) return;
+      try {
+        await db.insert(
+          tableHeatmapEvents,
+          entry.toDbMap(),
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      } catch (e, stack) {
+        developer.log('API Logger: Failed to insert heatmap event.', error: e, stackTrace: stack);
       }
     });
   }
@@ -336,6 +388,52 @@ class SqfliteLogStorage implements LogStorage {
   }
 
   @override
+  Future<List<HeatmapEvent>> getHeatmapEvents({
+    String? route,
+    DateTime? from,
+    DateTime? to,
+    int? limit,
+    int? offset,
+  }) async {
+    final db = _database;
+    if (db == null) return [];
+
+    try {
+      final conditions = <String>[];
+      final args = <dynamic>[];
+
+      if (route != null && route.isNotEmpty) {
+        conditions.add('route = ?');
+        args.add(route);
+      }
+      if (from != null) {
+        conditions.add('timestamp >= ?');
+        args.add(from.toIso8601String());
+      }
+      if (to != null) {
+        conditions.add('timestamp <= ?');
+        args.add(to.toIso8601String());
+      }
+
+      final whereClause = conditions.isNotEmpty ? conditions.join(' AND ') : null;
+
+      final maps = await db.query(
+        tableHeatmapEvents,
+        where: whereClause,
+        whereArgs: args,
+        orderBy: 'timestamp DESC',
+        limit: limit,
+        offset: offset,
+      );
+
+      return maps.map((m) => HeatmapEvent.fromDbMap(m)).toList();
+    } catch (e, stack) {
+      developer.log('API Logger: Error reading heatmap events.', error: e, stackTrace: stack);
+      return [];
+    }
+  }
+
+  @override
   Future<void> deleteOlderThan(DateTime cutoff) async {
     await _enqueue(() async {
       final db = _database;
@@ -357,8 +455,13 @@ class SqfliteLogStorage implements LogStorage {
           where: 'timestamp < ?',
           whereArgs: [cutoffStr],
         );
-        if (deletedApi > 0 || deletedNav > 0 || deletedSystem > 0) {
-          developer.log('API Logger: Auto-purged old records. API logs: $deletedApi, Nav logs: $deletedNav, System traces: $deletedSystem');
+        final deletedHeatmap = await db.delete(
+          tableHeatmapEvents,
+          where: 'timestamp < ?',
+          whereArgs: [cutoffStr],
+        );
+        if (deletedApi > 0 || deletedNav > 0 || deletedSystem > 0 || deletedHeatmap > 0) {
+          developer.log('API Logger: Auto-purged old records. API logs: $deletedApi, Nav logs: $deletedNav, System traces: $deletedSystem, Heatmap events: $deletedHeatmap');
         }
       } catch (e, stack) {
         developer.log('API Logger: Failed to purge old records.', error: e, stackTrace: stack);
@@ -376,10 +479,37 @@ class SqfliteLogStorage implements LogStorage {
           await txn.delete(tableApiLogs);
           await txn.delete(tableNavigationLogs);
           await txn.delete(tableSystemTraces);
+          await txn.delete(tableHeatmapEvents);
         });
         developer.log('API Logger: All stored logs cleared successfully.');
       } catch (e, stack) {
         developer.log('API Logger: Failed to clear logs database.', error: e, stackTrace: stack);
+      }
+    });
+  }
+
+  @override
+  Future<void> clearHeatmapEvents({DateTime? before, String? route}) async {
+    await _enqueue(() async {
+      final db = _database;
+      if (db == null) return;
+      try {
+        final conditions = <String>[];
+        final args = <dynamic>[];
+
+        if (before != null) {
+          conditions.add('timestamp < ?');
+          args.add(before.toIso8601String());
+        }
+        if (route != null && route != 'All') {
+          conditions.add('route = ?');
+          args.add(route);
+        }
+
+        final whereClause = conditions.isNotEmpty ? conditions.join(' AND ') : null;
+        await db.delete(tableHeatmapEvents, where: whereClause, whereArgs: args);
+      } catch (e, stack) {
+        developer.log('API Logger: Failed to clear filtered heatmap events.', error: e, stackTrace: stack);
       }
     });
   }

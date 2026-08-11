@@ -6,6 +6,8 @@ library api_network_logger;
 export 'src/models/api_log_entry.dart';
 export 'src/models/navigation_log.dart';
 export 'src/models/system_trace_log.dart';
+export 'src/models/heatmap_event.dart';
+export 'src/ui/heatmap_listener.dart';
 export 'src/config/api_logger_config.dart';
 export 'src/storage/log_storage.dart';
 export 'src/api_logger_base.dart';

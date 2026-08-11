@@ -108,6 +108,12 @@ The package natively provides generic APIs (`logApi`, `logNavigation`, `logSyste
 | **Deep Links** | `AppLinksLogger` | `AppLinksLogger.instance.start();` |
 | **workmanager** | `ApiLoggerWorkmanager` | `ApiLoggerWorkmanager.logTaskStart(uniqueName, taskName);` |
 | **App Lifecycle** | `AppLifecycleLogger` | `AppLifecycleLogger.instance.start();` |
+| **User Heatmap** | `HeatmapListener` | `builder: (context, child) => ApiLoggerOverlay(child: HeatmapListener(child: child!)),` |
+| **connectivity_plus** | `ConnectivityLogger` | `ConnectivityLogger.instance.start();` (automatically logs offline events) |
+| **package_info_plus** | `SystemTelemetryLogger` | Automatically logs static app name and build metadata on session launch. |
+| **device_info_plus**  | `SystemTelemetryLogger` | Automatically logs model and manufacturer specifications on session launch. |
+| **system_info2**      | `SystemTelemetryLogger` | Automatically logs CPU physical cores and RAM memory profiles on errors/crashes. |
+| **battery_plus**      | `SystemTelemetryLogger` | Automatically logs battery levels and charging states on errors/crashes. |
 
 ---
 
@@ -368,6 +374,47 @@ class AppLifecycleLogger extends WidgetsBindingObserver {
     });
   }
 }
+```
+
+#### K. User Heatmap (Translucent Listener)
+To trace tap locations proportionally, simply wrap your root layout with our translucent pointer event listener:
+```dart
+class HeatmapListener extends StatelessWidget {
+  final Widget child;
+  const HeatmapListener({required this.child, super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: (event) {
+        try {
+          ApiLogger.instance.logHeatmapEvent(
+            x: event.position.dx,
+            y: event.position.dy,
+            screenWidth: MediaQuery.of(context).size.width,
+            screenHeight: MediaQuery.of(context).size.height,
+            route: ApiLogger.instance.currentRoute,
+            timestamp: DateTime.now(),
+          );
+        } catch (e) {
+          debugPrint('[HeatmapListener] Failed to log tap event: $e');
+        }
+      },
+      child: child,
+    );
+  }
+}
+```
+Mount it seamlessly alongside the console overlay inside `MaterialApp.builder`:
+```dart
+MaterialApp(
+  navigatorKey: ApiLogger.instance.navigatorKey,
+  builder: (context, child) => ApiLoggerOverlay(
+    child: HeatmapListener(child: child!),
+  ),
+  ...
+)
 ```
 
 ---

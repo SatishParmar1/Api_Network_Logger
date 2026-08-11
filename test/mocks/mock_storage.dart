@@ -6,6 +6,7 @@ class MockLogStorage implements LogStorage {
   final List<ApiLogEntry> apiLogs = [];
   final List<NavigationLog> navLogs = [];
   final List<SystemTraceLog> systemTraces = [];
+  final List<HeatmapEvent> heatmapEvents = [];
   bool isClosed = false;
 
   @override
@@ -30,6 +31,12 @@ class MockLogStorage implements LogStorage {
   Future<void> insertSystemTrace(SystemTraceLog entry) async {
     systemTraces.removeWhere((e) => e.id == entry.id);
     systemTraces.add(entry);
+  }
+
+  @override
+  Future<void> insertHeatmapEvent(HeatmapEvent entry) async {
+    heatmapEvents.removeWhere((e) => e.id == entry.id);
+    heatmapEvents.add(entry);
   }
 
   @override
@@ -149,10 +156,43 @@ class MockLogStorage implements LogStorage {
   }
 
   @override
+  Future<List<HeatmapEvent>> getHeatmapEvents({
+    String? route,
+    DateTime? from,
+    DateTime? to,
+    int? limit,
+    int? offset,
+  }) async {
+    var filtered = List<HeatmapEvent>.from(heatmapEvents);
+
+    if (route != null && route.isNotEmpty) {
+      filtered = filtered.where((e) => e.route == route).toList();
+    }
+    if (from != null) {
+      filtered = filtered.where((e) => e.timestamp.isAfter(from) || e.timestamp.isAtSameMomentAs(from)).toList();
+    }
+    if (to != null) {
+      filtered = filtered.where((e) => e.timestamp.isBefore(to) || e.timestamp.isAtSameMomentAs(to)).toList();
+    }
+
+    filtered.sort((a, b) => b.timestamp.compareTo(a.timestamp));
+
+    int skip = offset ?? 0;
+    if (skip >= filtered.length) return [];
+
+    var slice = filtered.sublist(skip);
+    if (limit != null && limit < slice.length) {
+      slice = slice.sublist(0, limit);
+    }
+    return slice;
+  }
+
+  @override
   Future<void> deleteOlderThan(DateTime cutoff) async {
     apiLogs.removeWhere((e) => e.timestamp.isBefore(cutoff));
     navLogs.removeWhere((e) => e.timestamp.isBefore(cutoff));
     systemTraces.removeWhere((e) => e.timestamp.isBefore(cutoff));
+    heatmapEvents.removeWhere((e) => e.timestamp.isBefore(cutoff));
   }
 
   @override
@@ -160,6 +200,16 @@ class MockLogStorage implements LogStorage {
     apiLogs.clear();
     navLogs.clear();
     systemTraces.clear();
+    heatmapEvents.clear();
+  }
+
+  @override
+  Future<void> clearHeatmapEvents({DateTime? before, String? route}) async {
+    heatmapEvents.removeWhere((e) {
+      final matchBefore = before == null || e.timestamp.isBefore(before);
+      final matchRoute = route == null || route == 'All' || e.route == route;
+      return matchBefore && matchRoute;
+    });
   }
 
   @override

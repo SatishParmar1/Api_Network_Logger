@@ -7,6 +7,7 @@ import 'config/api_logger_config.dart';
 import 'models/api_log_entry.dart';
 import 'models/navigation_log.dart';
 import 'models/system_trace_log.dart';
+import 'models/heatmap_event.dart';
 import 'security/redactor.dart';
 import 'storage/log_storage.dart';
 import 'storage/sqflite_log_storage.dart';
@@ -24,6 +25,10 @@ class ApiLogger {
   ApiLoggerConfig _config = const ApiLoggerConfig();
   late LogStorage _storage;
   Timer? _cleanupTimer;
+  String _currentRoute = '/';
+
+  /// Exposes the current active route/screen name dynamically.
+  String get currentRoute => _currentRoute;
 
   /// Returns whether the logger has been initialized.
   bool get isInitialized => _isInitialized;
@@ -132,6 +137,7 @@ class ApiLogger {
     required String toRoute,
     Map<String, dynamic>? arguments,
   }) async {
+    _currentRoute = toRoute;
     if (!_isInitialized || !_config.logNavigationEvents) return;
 
     try {
@@ -244,6 +250,55 @@ class ApiLogger {
       limit: limit,
       offset: offset,
     );
+  }
+
+  /// Records a user tap coordinate event (heatmap point) in local storage.
+  Future<void> logHeatmapEvent({
+    required double x,
+    required double y,
+    required double screenWidth,
+    required double screenHeight,
+    required String route,
+    required DateTime timestamp,
+  }) async {
+    if (!_isInitialized) return;
+    final log = HeatmapEvent(
+      id: DateTime.now().microsecondsSinceEpoch.toString(),
+      x: x,
+      y: y,
+      screenWidth: screenWidth,
+      screenHeight: screenHeight,
+      route: route,
+      timestamp: timestamp,
+    );
+    await _storage.insertHeatmapEvent(log);
+  }
+
+  /// Queries recorded user heatmap events from local storage.
+  Future<List<HeatmapEvent>> getHeatmapEvents({
+    String? route,
+    DateTime? from,
+    DateTime? to,
+    int? limit,
+    int? offset,
+  }) async {
+    if (!_isInitialized) return [];
+    return _storage.getHeatmapEvents(
+      route: route,
+      from: from,
+      to: to,
+      limit: limit,
+      offset: offset,
+    );
+  }
+
+  /// Targeted clearing of heatmap event logs filtered by date and/or route name.
+  Future<void> clearHeatmapEvents({
+    DateTime? before,
+    String? route,
+  }) async {
+    if (!_isInitialized) return;
+    await _storage.clearHeatmapEvents(before: before, route: route);
   }
 
   /// Retrieves an aggregated chronological breadcrumb trail of the last [limit] events

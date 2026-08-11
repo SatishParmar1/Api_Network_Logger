@@ -1,6 +1,7 @@
 import '../models/api_log_entry.dart';
 import '../models/navigation_log.dart';
 import '../models/system_trace_log.dart';
+import '../models/heatmap_event.dart';
 
 /// Abstract contract defining the local log persistence layer.
 /// This allows the backing database (default: sqflite) to be completely swappable.
@@ -16,6 +17,9 @@ abstract class LogStorage {
 
   /// Inserts a system/device telemetry event into local storage.
   Future<void> insertSystemTrace(SystemTraceLog entry);
+
+  /// Inserts a user tap/pointer down event for heatmaps into local storage.
+  Future<void> insertHeatmapEvent(HeatmapEvent entry);
 
   /// Retrieves filtered and paginated API logs.
   Future<List<ApiLogEntry>> getApiLogs({
@@ -44,6 +48,21 @@ abstract class LogStorage {
     DateTime? to,
     int? limit,
     int? offset,
+  });
+
+  /// Retrieves paginated heatmap events, with an optional route filter.
+  Future<List<HeatmapEvent>> getHeatmapEvents({
+    String? route,
+    DateTime? from,
+    DateTime? to,
+    int? limit,
+    int? offset,
+  });
+
+  /// Targeted clearing of heatmap event logs filtered by date and/or route name.
+  Future<void> clearHeatmapEvents({
+    DateTime? before,
+    String? route,
   });
 
   /// Purges log entries older than the specified cutoff date.

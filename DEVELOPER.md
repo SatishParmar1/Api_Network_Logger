@@ -170,6 +170,15 @@ Every major ecosystem action is safely mapped as a structured `SystemTraceLog` i
 * `data` (TEXT) — Stringified JSON telemetry snapshot.
 * `timestamp` (TEXT) — ISO8601 recorded date.
 
+### Table: `heatmap_events`
+* `id` (TEXT PRIMARY KEY) — Unique tap transaction ID.
+* `x` (REAL) — Pointer Down X absolute coordinate.
+* `y` (REAL) — Pointer Down Y absolute coordinate.
+* `screen_width` (REAL) — Physical context layout width.
+* `screen_height` (REAL) — Physical context layout height.
+* `route` (TEXT) — Captured active screen route name.
+* `timestamp` (TEXT) — ISO8601 recorded date.
+
 ---
 
 ## 🚀 7. Troubleshooting & Verification
@@ -178,4 +187,5 @@ For verifying compilation and testing changes inside the repository:
 
 1. **Static Analysis**: Run `flutter analyze` at both root and example directories.
 2. **Testing Suite**: Run `flutter test` at both root and example directories.
-3. **DB Verification**: Open programmatic viewer at route `/db_viewer` using the bottom sheet developer console.
+3. **Database Versioning (V3 Migration)**: If upgrading from V2 to V3, `_onUpgrade` automatically registers `tableHeatmapEvents` and instantiates its indices without dropping user records.
+4. **DB Verification**: Open programmatic viewer at route `/db_viewer` using the bottom sheet developer console.
