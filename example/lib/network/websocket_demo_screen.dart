@@ -65,7 +65,7 @@ class _WebSocketDemoScreenState extends State<WebSocketDemoScreen> {
 
     // Simulate echo response in 300ms
     Future.delayed(const Duration(milliseconds: 300), () {
-      if (_isConnected) {
+      if (mounted && _isConnected) {
         const reply = '{"event": "pong", "client_tx_id": 9982, "status": "alive"}';
         _logToScreen('RX Frame <-: $reply');
         ApiLogger.instance.logSystemTrace('ws_frame_in', {

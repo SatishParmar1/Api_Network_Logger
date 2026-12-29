@@ -21,20 +21,23 @@ class _LocationDemoScreenState extends State<LocationDemoScreen> {
       await ApiLoggerLocation.logLocationFetch(optInCoords: _optInCoords);
       final permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) {
+        if (!mounted) return;
         setState(() => _onScreenResult = 'LOCATION FETCH FAILED (Permission Denied):\n$permission');
-        if (mounted) showDemoSnackbar(context, 'location_permission_denied');
+        showDemoSnackbar(context, 'location_permission_denied');
         return;
       }
 
       final pos = await Geolocator.getCurrentPosition();
+      if (!mounted) return;
       setState(() {
         _onScreenResult = 'LOCATION FETCH SUCCESS:\n'
             'Permission: ${permission.name}\n'
             'Coordinates: ${_optInCoords ? "Lat: ${pos.latitude} • Lng: ${pos.longitude}" : "[OPTED_OUT_COORDS_MASKED]"}\n'
             'Accuracy: ${pos.accuracy.toStringAsFixed(1)} meters';
       });
-      if (mounted) showDemoSnackbar(context, 'location_fetched');
+      showDemoSnackbar(context, 'location_fetched');
     } catch (e) {
+      if (!mounted) return;
       setState(() => _onScreenResult = 'LOCATION FETCH EXCEPTION:\n$e');
     }
   }

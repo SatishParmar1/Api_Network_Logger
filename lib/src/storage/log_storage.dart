@@ -10,6 +10,9 @@ abstract class LogStorage {
   Future<void> init();
 
   /// Inserts a single API log entry into local storage.
+  ///
+  /// If an entry with the same ID exists, it must be replaced: a response that stays
+  /// open for a while is stored once early and again when it is complete.
   Future<void> insertApiLog(ApiLogEntry entry);
 
   /// Inserts a navigation/routing event into local storage.

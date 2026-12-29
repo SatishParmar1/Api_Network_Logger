@@ -6,17 +6,30 @@ import '../models/api_log_entry.dart';
 import '../models/navigation_log.dart';
 import '../models/system_trace_log.dart';
 import '../models/heatmap_event.dart';
+import '../utils/log_search.dart';
 import 'log_storage.dart';
 
 /// Standard SQLite backed LogStorage implementation.
 /// Employs a robust Dart lock-queue for transactional sequential writes,
 /// automatic indexed columns, and gracefully isolated DB exception handlers.
+///
+/// `sqflite` itself supports Android, iOS and macOS. On Windows and Linux, add
+/// `sqflite_common_ffi` and set `databaseFactory = databaseFactoryFfi` before
+/// `ApiLogger.instance.init()`.
 class SqfliteLogStorage implements LogStorage {
+  /// Full path of the database file. Defaults to a file in the app's documents folder.
+  final String? databasePath;
+
+  SqfliteLogStorage({this.databasePath});
+
   Database? _database;
   Future<void> _lock = Future.value();
 
   static const String _dbName = 'api_logger_flutter.db';
   static const int _dbVersion = 3;
+
+  /// How many rows a search reads at a time.
+  static const int _searchBatchSize = 50;
 
   // Table names
   static const String tableApiLogs = 'api_logs';
@@ -37,27 +50,19 @@ class SqfliteLogStorage implements LogStorage {
     return completer;
   }
 
+  /// Opens the database. Throws when SQLite is not available, so the caller can react.
   @override
   Future<void> init() async {
     await _enqueue(() async {
       if (_database != null) return;
-      try {
-        final dbDir = await getApplicationDocumentsDirectory();
-        final dbPath = p.join(dbDir.path, _dbName);
+      final dbPath = databasePath ?? p.join((await getApplicationDocumentsDirectory()).path, _dbName);
 
-        _database = await openDatabase(
-          dbPath,
-          version: _dbVersion,
-          onCreate: _onCreate,
-          onUpgrade: _onUpgrade,
-        );
-      } catch (e, stack) {
-        developer.log(
-          'API Logger: Database initialization failed. Logging will operate in memory or fail gracefully.',
-          error: e,
-          stackTrace: stack,
-        );
-      }
+      _database = await openDatabase(
+        dbPath,
+        version: _dbVersion,
+        onCreate: _onCreate,
+        onUpgrade: _onUpgrade,
+      );
     });
   }
 
@@ -281,13 +286,20 @@ class SqfliteLogStorage implements LogStorage {
           conditions.add('(error IS NULL AND (status_code < 400 OR status_code IS NULL))');
         }
       }
-      if (searchQuery != null && searchQuery.trim().isNotEmpty) {
-        final queryPattern = '%${searchQuery.trim()}%';
-        conditions.add('(url LIKE ? OR request_body LIKE ? OR response_body LIKE ? OR error LIKE ?)');
-        args.addAll([queryPattern, queryPattern, queryPattern, queryPattern]);
+      final search = searchQuery?.trim() ?? '';
+      if (search.isNotEmpty) {
+        // SQLite cannot look inside compressed bodies, so those rows are checked in _searchApiLogs
+        final pattern = '%${search.replaceAllMapped(RegExp(r'[\\%_]'), (m) => '\\${m[0]}')}%';
+        const like = "LIKE ? ESCAPE '\\'";
+        conditions.add('(is_compressed = 1 OR url $like OR request_body $like OR response_body $like OR error $like)');
+        args.addAll([pattern, pattern, pattern, pattern]);
       }
 
       final whereClause = conditions.isNotEmpty ? conditions.join(' AND ') : null;
+
+      if (search.isNotEmpty) {
+        return await _searchApiLogs(db, whereClause!, args, search.toLowerCase(), limit: limit, offset: offset ?? 0);
+      }
 
       final maps = await db.query(
         tableApiLogs,
@@ -302,6 +314,40 @@ class SqfliteLogStorage implements LogStorage {
     } catch (e, stack) {
       developer.log('API Logger: Error reading API logs.', error: e, stackTrace: stack);
       return [];
+    }
+  }
+
+  /// Reads the rows matching [where] in batches and keeps compressed ones only if
+  /// their unpacked text contains [query]. Paging therefore counts real matches.
+  Future<List<ApiLogEntry>> _searchApiLogs(
+    Database db,
+    String where,
+    List<dynamic> args,
+    String query, {
+    required int? limit,
+    required int offset,
+  }) async {
+    final results = <ApiLogEntry>[];
+    var matched = 0;
+
+    for (var rowOffset = 0;; rowOffset += _searchBatchSize) {
+      final rows = await db.query(
+        tableApiLogs,
+        where: where,
+        whereArgs: args,
+        orderBy: 'timestamp DESC',
+        limit: _searchBatchSize,
+        offset: rowOffset,
+      );
+
+      for (final row in rows) {
+        if (limit != null && results.length >= limit) return results;
+        final entry = ApiLogEntry.fromDbMap(row);
+        if (entry.isCompressed && !entryContains(entry, query)) continue;
+        if (matched++ >= offset) results.add(entry);
+      }
+
+      if (rows.length < _searchBatchSize || (limit != null && results.length >= limit)) return results;
     }
   }
 

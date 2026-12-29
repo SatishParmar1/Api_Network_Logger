@@ -13,7 +13,7 @@ class ChopperApiLoggerInterceptor implements Interceptor {
       final response = await chain.proceed(request);
       stopwatch.stop();
       ApiLogger.instance.logApi(ApiLogEntry(
-        id: DateTime.now().microsecondsSinceEpoch.toString(),
+        id: ApiLogger.newLogId(),
         method: request.method,
         url: request.url.toString(),
         requestHeaders: Map<String, String>.from(request.headers),
@@ -27,7 +27,7 @@ class ChopperApiLoggerInterceptor implements Interceptor {
     } catch (e) {
       stopwatch.stop();
       ApiLogger.instance.logApi(ApiLogEntry(
-        id: DateTime.now().microsecondsSinceEpoch.toString(),
+        id: ApiLogger.newLogId(),
         method: request.method,
         url: request.url.toString(),
         requestHeaders: Map<String, String>.from(request.headers),
@@ -57,7 +57,7 @@ class _ChopperDemoScreenState extends State<ChopperDemoScreen> {
     stopwatch.stop();
 
     ApiLogger.instance.logApi(ApiLogEntry(
-      id: DateTime.now().microsecondsSinceEpoch.toString(),
+      id: ApiLogger.newLogId(),
       method: 'GET',
       url: 'https://jsonplaceholder.typicode.com/posts/1',
       requestHeaders: {'Accept': 'application/json'},
@@ -67,8 +67,9 @@ class _ChopperDemoScreenState extends State<ChopperDemoScreen> {
       timestamp: DateTime.now(),
     ));
 
+    if (!mounted) return;
     setState(() => _onScreenResult = 'Chopper Call SUCCESS (logged via ChopperApiLoggerInterceptor):\n{"id": 1, "title": "Chopper simulated response"}');
-    if (mounted) showDemoSnackbar(context, 'chopper_success');
+    showDemoSnackbar(context, 'chopper_success');
   }
 
   @override

@@ -1,6 +1,6 @@
 name: api_network_logger
 description: A production-ready, publishable Flutter package that transparently logs and stores API calls, offline events, and navigation routes.
-version: 2.0.0
+version: 2.0.1
 homepage: https://github.com/SatishParmar1/Api_Network_Logger
 repository: https://github.com/SatishParmar1/Api_Network_Logger
 
@@ -22,3 +22,4 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^3.0.0
+  sqflite_common_ffi: ^2.3.0

@@ -35,6 +35,7 @@ class _WorkmanagerDemoScreenState extends State<WorkmanagerDemoScreen> {
   }
 
   void _log(String msg) {
+    if (!mounted) return;
     setState(() {
       _taskConsole.add('[${DateTime.now().toIso8601String().split('T').last.substring(0, 8)}] $msg');
     });

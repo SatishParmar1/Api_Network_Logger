@@ -43,7 +43,7 @@ class DeveloperLogsProvider extends ChangeNotifier {
   String _searchQuery = '';
   String _selectedTimeRange = 'All'; // 'All', '1 Hour', '24 Hours', '7 Days'
   String _selectedMethod = 'All'; // 'All', 'GET', 'POST', 'PUT', 'DELETE'
-  String _selectedStatusCodeRange = 'All'; // 'All', '2xx (Success)', '4xx (Client)', '5xx (Server)', '401', '403', '500'
+  String _selectedStatusCodeRange = 'All'; // 'All', '2xx (Success)', '3xx (Redirect)', '4xx (Client)', '5xx (Server)', '401', '403', '500'
   String _selectedLatency = 'All'; // 'All', '> 100 ms', '> 500 ms', '> 1.0s', '> 2.0s'
   bool _selectedHasErrorOnly = false;
   String _selectedSortOrder = 'Newest First'; // 'Newest First', 'Oldest First'
@@ -401,11 +401,13 @@ class DeveloperLogsProvider extends ChangeNotifier {
   List<int>? _calculateStatusCodes() {
     switch (_selectedStatusCodeRange) {
       case '2xx (Success)':
-        return [200, 201, 202, 204];
+        return _statusCodesFrom(200);
+      case '3xx (Redirect)':
+        return _statusCodesFrom(300);
       case '4xx (Client)':
-        return [400, 401, 403, 404, 409];
+        return _statusCodesFrom(400);
       case '5xx (Server)':
-        return [500, 502, 503, 504];
+        return _statusCodesFrom(500);
       case '401':
         return [401];
       case '403':
@@ -416,6 +418,8 @@ class DeveloperLogsProvider extends ChangeNotifier {
         return null;
     }
   }
+
+  List<int> _statusCodesFrom(int first) => List.generate(100, (i) => first + i);
 
   int? _calculateMinDuration() {
     switch (_selectedLatency) {
@@ -500,34 +504,31 @@ class _DeveloperAppLogViewerBodyState extends State<_DeveloperAppLogViewerBody> 
       top: false,
       child: Scaffold(
         backgroundColor: const Color(0xFFF1F5F9),
+        // Kept outside the scroll view, otherwise the search bar and filters slide underneath it
+        appBar: AppBar(
+          title: const Text(
+            'App Logs',
+            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 20, color: Color(0xFF0F172A)),
+          ),
+          backgroundColor: const Color(0xFFF1F5F9),
+          elevation: 0,
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Color(0xFF0F172A), size: 18),
+            onPressed: () => Navigator.pop(context),
+          ),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.refresh_rounded, color: Color(0xFF2CAC5C)),
+              tooltip: 'Refresh Logs',
+              onPressed: () => context.read<DeveloperLogsProvider>().fetchInitial(),
+            ),
+            const SizedBox(width: 8),
+          ],
+        ),
         body: SelectionArea(
           child: NestedScrollView(
             headerSliverBuilder: (context, innerBoxIsScrolled) {
               return [
-                SliverAppBar(
-                  title: const Text(
-                    'App Logs',
-                    style: TextStyle(fontWeight: FontWeight.w900, fontSize: 20, color: Color(0xFF0F172A)),
-                  ),
-                  backgroundColor: const Color(0xFFF1F5F9),
-                  elevation: 0,
-                  pinned: true,
-                  floating: true,
-                  snap: true,
-                  forceElevated: innerBoxIsScrolled,
-                  leading: IconButton(
-                    icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Color(0xFF0F172A), size: 18),
-                    onPressed: () => Navigator.pop(context),
-                  ),
-                  actions: [
-                    IconButton(
-                      icon: const Icon(Icons.refresh_rounded, color: Color(0xFF2CAC5C)),
-                      tooltip: 'Refresh Logs',
-                      onPressed: () => context.read<DeveloperLogsProvider>().fetchInitial(),
-                    ),
-                    const SizedBox(width: 8),
-                  ],
-                ),
                 if (currentTab == 0)
                   const SliverToBoxAdapter(
                     child: StatsHeaderView(),
@@ -1445,22 +1446,29 @@ class SystemTraceLogCardItem extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: isCrash ? const Color(0xFFFEE2E2) : const Color(0xFFE0F2FE),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          entry.eventType.toUpperCase(),
-                          style: TextStyle(
-                            color: isCrash ? const Color(0xFFB91C1C) : const Color(0xFF0369A1),
-                            fontWeight: FontWeight.w900,
-                            fontSize: 9,
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: isCrash ? const Color(0xFFFEE2E2) : const Color(0xFFE0F2FE),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              entry.eventType.toUpperCase(),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: isCrash ? const Color(0xFFB91C1C) : const Color(0xFF0369A1),
+                                fontWeight: FontWeight.w900,
+                                fontSize: 9,
+                              ),
+                            ),
                           ),
                         ),
                       ),
-                      const Spacer(),
+                      const SizedBox(width: 8),
                       Row(
                         children: [
                           const Icon(Icons.access_time_rounded, size: 12, color: Color(0xFF64748B)),
@@ -1544,11 +1552,14 @@ void _showSystemTraceDetailBottomSheet(BuildContext context, SystemTraceLog entr
                           child: const Icon(Icons.analytics_rounded, color: Color(0xFF10B981), size: 20),
                         ),
                         const SizedBox(width: 12),
-                        Text(
-                          'System Trace Detail (${entry.eventType.toUpperCase()})',
-                          style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: Color(0xFF0F172A)),
+                        Expanded(
+                          child: Text(
+                            'System Trace Detail (${entry.eventType.toUpperCase()})',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: Color(0xFF0F172A)),
+                          ),
                         ),
-                        const Spacer(),
                         IconButton(
                           icon: const Icon(Icons.close_rounded, color: Color(0xFF64748B)),
                           onPressed: () => Navigator.pop(context),
@@ -1565,9 +1576,13 @@ void _showSystemTraceDetailBottomSheet(BuildContext context, SystemTraceLog entr
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            const Text(
-                              'TELEMETRY DATA (JSON)',
-                              style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF64748B), letterSpacing: 1.1),
+                            const Expanded(
+                              child: Text(
+                                'TELEMETRY DATA (JSON)',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF64748B), letterSpacing: 1.1),
+                              ),
                             ),
                             InkWell(
                               onTap: () {
@@ -1701,12 +1716,13 @@ class _UserHeatmapTabListViewState extends State<UserHeatmapTabListView> {
                           child: DropdownButtonHideUnderline(
                             child: DropdownButton<String>(
                               value: provider.heatmapTimeRange,
+                              isExpanded: true,
                               icon: const Icon(Icons.arrow_drop_down, color: Color(0xFF64748B), size: 18),
                               style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
                               items: ['All', '1 Hour', '24 Hours', '7 Days'].map((val) {
                                 return DropdownMenuItem<String>(
                                   value: val,
-                                  child: Text('Time: $val'),
+                                  child: Text('Time: $val', overflow: TextOverflow.ellipsis),
                                 );
                               }).toList(),
                               onChanged: (val) {
@@ -1953,11 +1969,14 @@ void _showRoutePickerBottomSheet(BuildContext context, DeveloperLogsProvider pro
                       children: [
                         const Icon(Icons.map_rounded, color: Color(0xFF0369A1), size: 22),
                         const SizedBox(width: 10),
-                        const Text(
-                          'Select Screen Route',
-                          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: Color(0xFF0F172A)),
+                        const Expanded(
+                          child: Text(
+                            'Select Screen Route',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: Color(0xFF0F172A)),
+                          ),
                         ),
-                        const Spacer(),
                         IconButton(
                           icon: const Icon(Icons.close_rounded, color: Color(0xFF64748B)),
                           onPressed: () => Navigator.pop(context),
@@ -2075,33 +2094,38 @@ void _showHeatmapPointDetailBottomSheet(BuildContext context, HeatmapEvent event
           color: Colors.white,
           borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const Icon(Icons.ads_click_rounded, color: Color(0xFF2CAC5C), size: 24),
-                const SizedBox(width: 12),
-                const Text(
-                  'Tap Coordinate Trace',
-                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: Color(0xFF0F172A)),
-                ),
-                const Spacer(),
-                IconButton(
-                  icon: const Icon(Icons.close_rounded, color: Color(0xFF64748B)),
-                  onPressed: () => Navigator.pop(context),
-                ),
-              ],
-            ),
-            const Divider(),
-            const SizedBox(height: 10),
-            _buildHeatmapDetailRow('Screen Location', 'X: ${event.x.toStringAsFixed(1)} • Y: ${event.y.toStringAsFixed(1)}'),
-            _buildHeatmapDetailRow('Original Screen Sizing', '${event.screenWidth.toStringAsFixed(0)} x ${event.screenHeight.toStringAsFixed(0)}'),
-            _buildHeatmapDetailRow('Active Route', event.route),
-            _buildHeatmapDetailRow('Timestamp', event.timestamp.toIso8601String()),
-            const SizedBox(height: 16),
-          ],
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.ads_click_rounded, color: Color(0xFF2CAC5C), size: 24),
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: Text(
+                      'Tap Coordinate Trace',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: Color(0xFF0F172A)),
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close_rounded, color: Color(0xFF64748B)),
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                ],
+              ),
+              const Divider(),
+              const SizedBox(height: 10),
+              _buildHeatmapDetailRow('Screen Location', 'X: ${event.x.toStringAsFixed(1)} • Y: ${event.y.toStringAsFixed(1)}'),
+              _buildHeatmapDetailRow('Original Screen Sizing', '${event.screenWidth.toStringAsFixed(0)} x ${event.screenHeight.toStringAsFixed(0)}'),
+              _buildHeatmapDetailRow('Active Route', event.route),
+              _buildHeatmapDetailRow('Timestamp', event.timestamp.toIso8601String()),
+              const SizedBox(height: 16),
+            ],
+          ),
         ),
       );
     },
@@ -2141,11 +2165,14 @@ void _showAllHeatmapsBottomSheet(BuildContext context, List<HeatmapEvent> events
                   children: [
                     const Icon(Icons.list_alt_rounded, color: Color(0xFF2CAC5C), size: 24),
                     const SizedBox(width: 12),
-                    const Text(
-                      'All Heatmap Logs',
-                      style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: Color(0xFF0F172A)),
+                    const Expanded(
+                      child: Text(
+                        'All Heatmap Logs',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: Color(0xFF0F172A)),
+                      ),
                     ),
-                    const Spacer(),
                     IconButton(
                       icon: const Icon(Icons.close_rounded, color: Color(0xFF64748B)),
                       onPressed: () => Navigator.pop(context),
@@ -2205,7 +2232,14 @@ Widget _buildHeatmapDetailRow(String label, String value) {
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Text(label, style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
-        Text(value, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF0F172A), fontFamily: 'monospace')),
+        const SizedBox(width: 16),
+        Expanded(
+          child: Text(
+            value,
+            textAlign: TextAlign.end,
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF0F172A), fontFamily: 'monospace'),
+          ),
+        ),
       ],
     ),
   );
@@ -2598,9 +2632,13 @@ Widget _buildBottomSheetRequest(ApiLogEntry entry, ScrollController scrollContro
       Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          const Text(
-            'REQUEST HEADERS',
-            style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF64748B), letterSpacing: 1.1),
+          const Expanded(
+            child: Text(
+              'REQUEST HEADERS',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF64748B), letterSpacing: 1.1),
+            ),
           ),
           InkWell(
             onTap: () {
@@ -2659,9 +2697,13 @@ Widget _buildBottomSheetRequest(ApiLogEntry entry, ScrollController scrollContro
       Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          const Text(
-            'REQUEST BODY',
-            style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF64748B), letterSpacing: 1.1),
+          const Expanded(
+            child: Text(
+              'REQUEST BODY',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF64748B), letterSpacing: 1.1),
+            ),
           ),
           if (entry.requestBody != null)
             InkWell(
@@ -2708,9 +2750,13 @@ Widget _buildBottomSheetResponse(ApiLogEntry entry, ScrollController scrollContr
       Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          const Text(
-            'RESPONSE HEADERS',
-            style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF64748B), letterSpacing: 1.1),
+          const Expanded(
+            child: Text(
+              'RESPONSE HEADERS',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF64748B), letterSpacing: 1.1),
+            ),
           ),
           if (entry.responseHeaders != null)
             InkWell(
@@ -2770,9 +2816,13 @@ Widget _buildBottomSheetResponse(ApiLogEntry entry, ScrollController scrollContr
       Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          const Text(
-            'RESPONSE BODY',
-            style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF64748B), letterSpacing: 1.1),
+          const Expanded(
+            child: Text(
+              'RESPONSE BODY',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF64748B), letterSpacing: 1.1),
+            ),
           ),
           if (entry.responseBody != null)
             InkWell(
@@ -2924,11 +2974,14 @@ void _showNavigationDetailBottomSheet(BuildContext context, NavigationLog entry)
                           child: const Icon(Icons.timeline_rounded, color: Color(0xFF2563EB), size: 20),
                         ),
                         const SizedBox(width: 12),
-                        const Text(
-                          'Navigation Detail',
-                          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: Color(0xFF0F172A)),
+                        const Expanded(
+                          child: Text(
+                            'Navigation Detail',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: Color(0xFF0F172A)),
+                          ),
                         ),
-                        const Spacer(),
                         IconButton(
                           icon: const Icon(Icons.close_rounded, color: Color(0xFF64748B)),
                           onPressed: () => Navigator.pop(context),
@@ -2993,9 +3046,13 @@ void _showNavigationDetailBottomSheet(BuildContext context, NavigationLog entry)
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            const Text(
-                              'ROUTING ARGUMENTS',
-                              style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF64748B), letterSpacing: 1.1),
+                            const Expanded(
+                              child: Text(
+                                'ROUTING ARGUMENTS',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF64748B), letterSpacing: 1.1),
+                              ),
                             ),
                             if (entry.arguments != null && entry.arguments!.isNotEmpty)
                               InkWell(
@@ -3137,9 +3194,13 @@ class _LogFilterBottomSheetState extends State<LogFilterBottomSheet> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
-                  'Filter API Logs',
-                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18, color: Color(0xFF0F172A)),
+                const Expanded(
+                  child: Text(
+                    'Filter API Logs',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18, color: Color(0xFF0F172A)),
+                  ),
                 ),
                 TextButton(
                   onPressed: () {
@@ -3182,7 +3243,7 @@ class _LogFilterBottomSheetState extends State<LogFilterBottomSheet> {
                 _buildSectionHeader('RESPONSE STATUS'),
                 const SizedBox(height: 8),
                 _buildGridOptions(
-                  options: ['All', '2xx (Success)', '4xx (Client)', '5xx (Server)', '401', '403', '500'],
+                  options: ['All', '2xx (Success)', '3xx (Redirect)', '4xx (Client)', '5xx (Server)', '401', '403', '500'],
                   selected: _statusCodeRange,
                   onSelected: (val) => setState(() => _statusCodeRange = val),
                 ),

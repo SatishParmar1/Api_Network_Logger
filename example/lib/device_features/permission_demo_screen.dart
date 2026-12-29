@@ -18,19 +18,22 @@ class _PermissionDemoScreenState extends State<PermissionDemoScreen> {
     setState(() => _onScreenResult = 'Checking "$name" permission state...');
     try {
       final statusBefore = await permission.status;
+      if (!mounted) return;
       _logToScreen('Initial state of "$name": ${statusBefore.name}\nRequesting permission...');
 
       final statusAfter = await permission.request();
       ApiLoggerPermission.logPermissionRequest(permission, statusAfter);
 
+      if (!mounted) return;
       setState(() {
         _onScreenResult = 'PERMISSION DIALOG COMPLETED:\n'
             'Target Scope: $name\n'
             'Previous State: ${statusBefore.name}\n'
             'Result State: ${statusAfter.name}';
       });
-      if (mounted) showDemoSnackbar(context, 'permission_logged');
+      showDemoSnackbar(context, 'permission_logged');
     } catch (e) {
+      if (!mounted) return;
       setState(() => _onScreenResult = 'PERMISSION REQUEST ERROR:\n$e');
     }
   }

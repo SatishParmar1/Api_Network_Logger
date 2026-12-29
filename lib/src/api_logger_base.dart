@@ -9,8 +9,10 @@ import 'models/navigation_log.dart';
 import 'models/system_trace_log.dart';
 import 'models/heatmap_event.dart';
 import 'security/redactor.dart';
+import 'storage/in_memory_log_storage.dart';
 import 'storage/log_storage.dart';
 import 'storage/sqflite_log_storage.dart';
+import 'utils/log_id.dart';
 
 /// The central entry point and singleton hub for the `api_logger_flutter` library.
 class ApiLogger {
@@ -19,6 +21,11 @@ class ApiLogger {
 
   /// The shared singleton instance.
   static final ApiLogger instance = ApiLogger._privateConstructor();
+
+  /// Creates a unique ID for a log entry you build yourself.
+  ///
+  /// Entries with the same ID replace each other, so avoid short or time-based IDs.
+  static String newLogId() => generateLogId();
 
   // Internal state
   bool _isInitialized = false;
@@ -39,8 +46,8 @@ class ApiLogger {
   /// Exposes the underlying active storage engine.
   LogStorage get storage => _storage;
 
-  /// Global navigator key that can be registered in MaterialApp
-  /// to allow the overlay console to open correctly.
+  /// Optional navigator key for MaterialApp. The overlay console opens on this
+  /// navigator when it is set, and otherwise finds the app's navigator by itself.
   final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
   /// Idempotently initializes the API Logger with custom or default configs.
@@ -58,7 +65,7 @@ class ApiLogger {
     _storage = _config.customStorage ?? SqfliteLogStorage();
 
     try {
-      await _storage.init();
+      await _openStorage();
       _isInitialized = true;
 
       // Run initial purge on startup
@@ -70,6 +77,25 @@ class ApiLogger {
       developer.log('API Logger: Successfully initialized with retention period: ${_config.retentionPeriod}');
     } catch (e, stack) {
       developer.log('API Logger: Safe initialization failure. Operating with zero-impact.', error: e, stackTrace: stack);
+      debugPrint('API Logger: Could not open the log storage, so nothing will be logged. $e');
+    }
+  }
+
+  /// Opens the configured storage. When the default SQLite storage is not available,
+  /// logs are kept in memory instead and the developer is told why.
+  Future<void> _openStorage() async {
+    try {
+      await _storage.init();
+    } catch (e, stack) {
+      if (_config.customStorage != null) rethrow;
+
+      developer.log('API Logger: SQLite is not available.', error: e, stackTrace: stack);
+      debugPrint(
+        'API Logger: SQLite could not be opened, so logs are kept in memory and are lost when the app closes. '
+        'On Windows and Linux, add sqflite_common_ffi and set databaseFactory before init(). $e',
+      );
+      _storage = InMemoryLogStorage();
+      await _storage.init();
     }
   }
 
@@ -132,6 +158,8 @@ class ApiLogger {
 
   /// Dynamically logs an application page routing event.
   /// Extremely useful for tracking user journeys alongside API interactions.
+  ///
+  /// [arguments] are redacted like request bodies, and objects in them are stored as text.
   Future<void> logNavigation({
     String? fromRoute,
     required String toRoute,
@@ -142,10 +170,10 @@ class ApiLogger {
 
     try {
       final navEntry = NavigationLog(
-        id: UniqueKey().toString(),
-        fromRoute: fromRoute,
-        toRoute: toRoute,
-        arguments: arguments,
+        id: generateLogId(),
+        fromRoute: fromRoute != null ? Redactor.redactUrl(fromRoute, _config) : null,
+        toRoute: Redactor.redactUrl(toRoute, _config),
+        arguments: arguments != null ? Redactor.redactMap(arguments, _config) : null,
         timestamp: DateTime.now(),
       );
 
@@ -161,7 +189,7 @@ class ApiLogger {
 
     try {
       final offlineLog = ApiLogEntry.create(
-        id: UniqueKey().toString(),
+        id: generateLogId(),
         method: 'CONNECTIVITY',
         url: 'offline://network_state',
         requestHeaders: const {},
@@ -225,15 +253,22 @@ class ApiLogger {
   }
 
   /// Records a system telemetry trace event in the local database.
+  ///
+  /// [data] is redacted like request bodies, and objects in it are stored as text.
   Future<void> logSystemTrace(String eventType, Map<String, dynamic> data) async {
     if (!_isInitialized) return;
-    final log = SystemTraceLog(
-      id: DateTime.now().microsecondsSinceEpoch.toString(),
-      eventType: eventType,
-      data: data,
-      timestamp: DateTime.now(),
-    );
-    await _storage.insertSystemTrace(log);
+
+    try {
+      final log = SystemTraceLog(
+        id: generateLogId(),
+        eventType: eventType,
+        data: Redactor.redactMap(data, _config),
+        timestamp: DateTime.now(),
+      );
+      await _storage.insertSystemTrace(log);
+    } catch (e, stack) {
+      developer.log('API Logger: Failed to store system trace.', error: e, stackTrace: stack);
+    }
   }
 
   /// Queries recorded system traces from local storage.
@@ -262,16 +297,21 @@ class ApiLogger {
     required DateTime timestamp,
   }) async {
     if (!_isInitialized) return;
-    final log = HeatmapEvent(
-      id: DateTime.now().microsecondsSinceEpoch.toString(),
-      x: x,
-      y: y,
-      screenWidth: screenWidth,
-      screenHeight: screenHeight,
-      route: route,
-      timestamp: timestamp,
-    );
-    await _storage.insertHeatmapEvent(log);
+
+    try {
+      final log = HeatmapEvent(
+        id: generateLogId(),
+        x: x,
+        y: y,
+        screenWidth: screenWidth,
+        screenHeight: screenHeight,
+        route: Redactor.redactUrl(route, _config),
+        timestamp: timestamp,
+      );
+      await _storage.insertHeatmapEvent(log);
+    } catch (e, stack) {
+      developer.log('API Logger: Failed to store heatmap event.', error: e, stackTrace: stack);
+    }
   }
 
   /// Queries recorded user heatmap events from local storage.

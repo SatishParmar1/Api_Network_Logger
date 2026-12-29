@@ -18,9 +18,11 @@ class _RetrofitDemoScreenState extends State<RetrofitDemoScreen> {
     setState(() => _onScreenResult = 'Firing Retrofit-backed request...');
     try {
       final res = await _dio.get('https://jsonplaceholder.typicode.com/posts/1');
+      if (!mounted) return;
       setState(() => _onScreenResult = 'Retrofit Call SUCCESS (logged via inherited interceptor):\n${res.data}');
-      if (mounted) showDemoSnackbar(context, 'retrofit_success');
+      showDemoSnackbar(context, 'retrofit_success');
     } catch (e) {
+      if (!mounted) return;
       setState(() => _onScreenResult = 'Retrofit Call FAILED:\n$e');
     }
   }

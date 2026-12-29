@@ -22,11 +22,17 @@ class ApiLoggerConfig {
   final int maxBodySize;
 
   /// List of request/response headers whose values must be redacted before saving.
-  /// Case-insensitive. Sane defaults: Authorization, Cookie, Set-Cookie.
+  ///
+  /// Matched ignoring case, `_` and `-`. Passing your own list replaces the defaults:
+  /// Authorization, Proxy-Authorization, Cookie, Set-Cookie and common API key and token headers.
   final List<String> redactedHeaders;
 
-  /// List of JSON keys in request/response bodies whose values must be redacted.
-  /// Case-insensitive. Sane defaults: password, token, secret, client_secret, api_key.
+  /// List of field names whose values must be redacted. Applies to bodies (JSON and form),
+  /// URL parameters, error messages, route arguments and system traces.
+  ///
+  /// Matched ignoring case, `_` and `-`, so `access_token` also covers `accessToken`.
+  /// Names match as a whole: `token` does not cover `access_token`.
+  /// Passing your own list replaces the defaults below.
   final List<String> redactedFields;
 
   /// Remote server URL to push stored logs to when exporting on demand.
@@ -50,8 +56,9 @@ class ApiLoggerConfig {
   /// Save memory and disk space by zlib-compressing bodies that exceed 10KB.
   final bool enableCompression;
 
-  /// Whether to show the floating debug green button overlay.
-  /// Defaults to `false` (default off). Developers can explicitly set it to true.
+  /// Whether to show the floating green debug button in debug and profile builds.
+  /// Defaults to `false`. Release builds ignore it: pass `enableOverlay: true` to
+  /// `ApiLoggerOverlay` if you really need the console there.
   final bool showOverlay;
 
   /// A developer-defined storage adapter overriding the default SQLite db implementation.
@@ -62,20 +69,33 @@ class ApiLoggerConfig {
     this.maxBodySize = 100 * 1024,
     this.redactedHeaders = const [
       'Authorization',
+      'Proxy-Authorization',
       'Cookie',
       'Set-Cookie',
       'X-Api-Key',
       'X-Auth-Token',
+      'X-Access-Token',
+      'X-Refresh-Token',
     ],
     this.redactedFields = const [
       'password',
+      'passwd',
+      'pwd',
+      'passcode',
+      'otp',
       'token',
+      'access_token',
+      'refresh_token',
+      'id_token',
+      'auth_token',
+      'session_token',
       'secret',
       'client_secret',
+      'private_key',
       'api_key',
-      'accessToken',
-      'refreshToken',
+      'authorization',
       'cvv',
+      'cvc',
       'card_number',
     ],
     this.exportEndpoint,

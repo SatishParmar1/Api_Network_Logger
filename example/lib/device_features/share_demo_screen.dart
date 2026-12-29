@@ -28,6 +28,7 @@ class _ShareDemoScreenState extends State<ShareDemoScreen> {
   }
 
   void _log(String msg) {
+    if (!mounted) return;
     setState(() => _onScreenResult = msg);
   }
 

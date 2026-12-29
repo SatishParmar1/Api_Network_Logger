@@ -52,10 +52,14 @@ class _DemoScaffoldState extends State<DemoScaffold> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
-                  'Log filtering scopes:',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF64748B)),
+                const Expanded(
+                  child: Text(
+                    'Log filtering scopes:',
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF64748B)),
+                  ),
                 ),
+                const SizedBox(width: 8),
                 Row(
                   children: [
                     ChoiceChip(
@@ -137,6 +141,7 @@ class _DemoScaffoldState extends State<DemoScaffold> {
       MaterialPageRoute(
         builder: (context) => const DatabaseViewerScreen(),
         settings: RouteSettings(
+          name: '/db_viewer',
           arguments: _filterByThisScreenOnly ? widget.sourceTag : null,
         ),
       ),
@@ -151,7 +156,9 @@ void showDemoSnackbar(BuildContext context, String eventType) {
         children: [
           const Icon(Icons.check_circle_rounded, color: Colors.white, size: 18),
           const SizedBox(width: 10),
-          Text('✅ Logged: $eventType', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+          Expanded(
+            child: Text('✅ Logged: $eventType', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+          ),
         ],
       ),
       backgroundColor: const Color(0xFF2CAC5C),

@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui' show PlatformDispatcher;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -7,6 +8,7 @@ import 'package:system_info2/system_info2.dart';
 import 'package:battery_plus/battery_plus.dart';
 import 'package:api_network_logger/api_network_logger.dart';
 import 'shared/adapters_registry.dart';
+import 'shared/simulated_error.dart';
 import 'state_management/bloc_demo/counter_bloc.dart';
 import 'app.dart';
 
@@ -17,8 +19,7 @@ void main() async {
   await ApiLogger.instance.init(
     config: const ApiLoggerConfig(
       exportEndpoint: 'https://httpbin.org/post',
-      redactedFields: ['password', 'token', 'cvv', 'secret'],
-      redactedHeaders: ['Authorization', 'Cookie'],
+      // redactedFields and redactedHeaders keep their defaults. Your own list replaces them.
       showOverlay: true, // Explicitly enable overlay for active sandbox debugging
     ),
   );
@@ -33,18 +34,33 @@ void main() async {
   final initTrace = await SystemTelemetryLogger.instance.getFullTelemetry();
   await ApiLogger.instance.logSystemTrace('init', initTrace);
 
-  // Capture fresh battery/RAM snapshot on uncaught errors/crashes
-  FlutterError.onError = (details) async {
+  // Errors thrown while Flutter builds, lays out or handles a gesture
+  FlutterError.onError = (details) {
     FlutterError.presentError(details);
-    final errorTrace = await SystemTelemetryLogger.instance.getFullTelemetry();
-    errorTrace['error_details'] = {
-      'exception': details.exceptionAsString(),
-      'stack': details.stack?.toString(),
-    };
-    await ApiLogger.instance.logSystemTrace('error_crash', errorTrace);
+    _logCrash(details.exceptionAsString(), details.stack);
+  };
+
+  // Everything else, such as errors in timers and async code
+  PlatformDispatcher.instance.onError = (error, stack) {
+    _logCrash(error.toString(), stack);
+    if (error is SimulatedError) {
+      debugPrint('Demo error logged as error_crash: ${error.message}');
+      return true; // Thrown on purpose, so it is not reported as a real crash
+    }
+    return false; // Also print it to the console
   };
 
   runApp(const ExampleApp());
+}
+
+/// Captures a fresh battery/RAM snapshot together with an uncaught error.
+Future<void> _logCrash(String exception, StackTrace? stack) async {
+  final errorTrace = await SystemTelemetryLogger.instance.getFullTelemetry();
+  errorTrace['error_details'] = {
+    'exception': exception,
+    'stack': stack?.toString(),
+  };
+  await ApiLogger.instance.logSystemTrace('error_crash', errorTrace);
 }
 
 // ==========================================
