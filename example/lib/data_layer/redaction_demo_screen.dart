@@ -35,7 +35,7 @@ class _RedactionDemoScreenState extends State<RedactionDemoScreen> {
 
     // Directly trigger log API (which runs Redactor natively before storage writing!)
     await ApiLogger.instance.logApi(ApiLogEntry(
-      id: DateTime.now().microsecondsSinceEpoch.toString(),
+      id: ApiLogger.newLogId(),
       method: 'POST',
       url: 'https://jsonplaceholder.typicode.com/posts',
       requestHeaders: requestHeaders,
@@ -55,11 +55,13 @@ class _RedactionDemoScreenState extends State<RedactionDemoScreen> {
         'headers_stored': entry.requestHeaders,
         'body_stored': jsonDecode(entry.requestBody ?? '{}'),
       };
+      if (!mounted) return;
       setState(() {
         _actualDbResult = const JsonEncoder.withIndent('  ').convert(actualStoredData);
       });
-      if (mounted) showDemoSnackbar(context, 'pii_redacted_and_stored');
+      showDemoSnackbar(context, 'pii_redacted_and_stored');
     } else {
+      if (!mounted) return;
       setState(() => _actualDbResult = 'Logged but failed to query back immediately.');
     }
   }

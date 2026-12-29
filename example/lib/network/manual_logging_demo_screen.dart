@@ -20,7 +20,7 @@ class _ManualLoggingDemoScreenState extends State<ManualLoggingDemoScreen> {
 
     await ApiLogger.instance.logApi(
       ApiLogEntry(
-        id: DateTime.now().microsecondsSinceEpoch.toString(),
+        id: ApiLogger.newLogId(),
         method: 'POST',
         url: 'raw_socket://192.168.1.4:9000/ledger_stream',
         requestHeaders: {'Content-Type': 'application/octet-stream', 'X-Raw-Socket': 'true'},
@@ -32,8 +32,9 @@ class _ManualLoggingDemoScreenState extends State<ManualLoggingDemoScreen> {
       ),
     );
 
+    if (!mounted) return;
     setState(() => _onScreenResult = 'MANUAL SOCKET SUCCESS (Logged Directly):\n{"sync_status": "synced", "items_processed": 14}');
-    if (mounted) showDemoSnackbar(context, 'manual_socket_success');
+    showDemoSnackbar(context, 'manual_socket_success');
   }
 
   Future<void> _triggerFailure() async {
@@ -44,7 +45,7 @@ class _ManualLoggingDemoScreenState extends State<ManualLoggingDemoScreen> {
 
     await ApiLogger.instance.logApi(
       ApiLogEntry(
-        id: DateTime.now().microsecondsSinceEpoch.toString(),
+        id: ApiLogger.newLogId(),
         method: 'POST',
         url: 'raw_socket://192.168.1.4:9000/ledger_stream',
         requestHeaders: {},
@@ -55,8 +56,9 @@ class _ManualLoggingDemoScreenState extends State<ManualLoggingDemoScreen> {
       ),
     );
 
+    if (!mounted) return;
     setState(() => _onScreenResult = 'MANUAL SOCKET EXCEPTION (Logged Directly):\nSocketException: Connection refused (OS Error: 111)');
-    if (mounted) showDemoSnackbar(context, 'manual_socket_failure');
+    showDemoSnackbar(context, 'manual_socket_failure');
   }
 
   @override
@@ -105,7 +107,7 @@ class _ManualLoggingDemoScreenState extends State<ManualLoggingDemoScreen> {
                 '// Directly ingest raw socket / custom clients payloads:\n'
                 'ApiLogger.instance.logApi(\n'
                 '  ApiLogEntry(\n'
-                '    id: UniqueKey().toString(),\n'
+                '    id: ApiLogger.newLogId(),\n'
                 '    method: "POST",\n'
                 '    url: "raw_socket://192.168.1.4:9000",\n'
                 '    statusCode: 200,\n'

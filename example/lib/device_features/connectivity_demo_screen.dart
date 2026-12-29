@@ -26,7 +26,7 @@ class _ConnectivityDemoScreenState extends State<ConnectivityDemoScreen> {
 
   Future<void> _checkInitial() async {
     final results = await Connectivity().checkConnectivity();
-    _updateStatus(results);
+    if (mounted) _updateStatus(results);
   }
 
   void _updateStatus(List<ConnectivityResult> results) {

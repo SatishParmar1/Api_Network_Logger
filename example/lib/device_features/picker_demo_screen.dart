@@ -26,17 +26,20 @@ class _PickerDemoScreenState extends State<PickerDemoScreen> {
           'path': file.path,
           'timestamp': DateTime.now().toIso8601String(),
         });
+        if (!mounted) return;
         setState(() => _onScreenResult = 'IMAGE PICKED SUCCESSFULLY:\nName: ${file.name}\nPath: ${file.path}');
-        if (mounted) showDemoSnackbar(context, 'picker_image_metadata');
+        showDemoSnackbar(context, 'picker_image_metadata');
       } else {
         ApiLogger.instance.logSystemTrace('picker', {
           'type': 'image',
           'status': 'cancelled',
           'timestamp': DateTime.now().toIso8601String(),
         });
+        if (!mounted) return;
         setState(() => _onScreenResult = 'IMAGE PICKER CANCELLED.');
       }
     } catch (e) {
+      if (!mounted) return;
       setState(() => _onScreenResult = 'IMAGE PICKER ERROR:\n$e');
     }
   }
@@ -58,9 +61,11 @@ class _PickerDemoScreenState extends State<PickerDemoScreen> {
         'files': [meta],
         'timestamp': DateTime.now().toIso8601String(),
       });
+      if (!mounted) return;
       setState(() => _onScreenResult = 'FILE SELECTED SUCCESSFULLY:\nName: tractal_sync_ledger.csv\nSize: 45820 bytes\nExtension: csv');
-      if (mounted) showDemoSnackbar(context, 'picker_file_metadata');
+      showDemoSnackbar(context, 'picker_file_metadata');
     } catch (e) {
+      if (!mounted) return;
       setState(() => _onScreenResult = 'FILE PICKER ERROR:\n$e');
     }
   }

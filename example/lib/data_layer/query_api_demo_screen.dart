@@ -27,12 +27,13 @@ class _QueryApiDemoScreenState extends State<QueryApiDemoScreen> {
         hasError: _errorsOnly ? true : null,
         limit: 20,
       );
+      if (!mounted) return;
       setState(() => _queriedLogs = logs);
-      if (mounted) showDemoSnackbar(context, 'query_api_run');
+      showDemoSnackbar(context, 'query_api_run');
     } catch (e) {
       debugPrint('[QueryApiDemoScreen] Query error: $e');
     } finally {
-      setState(() => _isQuerying = false);
+      if (mounted) setState(() => _isQuerying = false);
     }
   }
 

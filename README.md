@@ -2,11 +2,10 @@
 
 [![pub package](https://img.shields.io/pub/v/api_network_logger.svg)](https://pub.dev/packages/api_network_logger)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
-[![Automated Tests](https://img.shields.io/badge/Tests-11%2F11%20Passing-success.svg)](https://github.com/TractalSolutions/api_network_logger)
 
-A premium, production-ready, publishable Flutter package designed to transparently capture, log, compress, and inspect your application's network traffic, offline events, system telemetry, and navigation route transitions into a secure on-device SQLite database.
+A premium, production-ready, publishable Flutter package designed to transparently capture, log, compress, and inspect your application's network traffic, offline events, system telemetry, and navigation route transitions into an on-device SQLite database.
 
-It includes a draggable, glassmorphic visual debugging console that is **default off and fully tree-shaken from release builds** (`kDebugMode` gated) to protect production performance and bundle sizes.
+It includes a draggable, glassmorphic visual debugging console that is **off by default and never shown in release builds** unless you force it with `enableOverlay: true`.
 
 ---
 
@@ -16,13 +15,11 @@ It includes a draggable, glassmorphic visual debugging console that is **default
 3. [Adapters & Connectivity Table](#-adapters--connectivity-table)
 4. [Premium Features (Tiers 1 & 2)](#%EF%B8%8F-premium-features-tiers-1--2)
 5. [Pre-Storage PII Security & Redaction Engine](#-pre-storage-pii-security--redaction-engine)
-6. [On-Device Storage, Retention Policy, & Indexing](#-on-device-storage-retention-policy--indexing)
-7. [Programmatic Database Query APIs](#-programmatic-database-query-apis)
-8. [Log Export & Remote Upload Mechanics](#-log-export--remote-upload-mechanics)
-9. [Premium Glassmorphic Developer Console Overlay](#-premium-glassmorphic-developer-console-overlay)
-10. [Comprehensive Edge Case & Troubleshooting Catalog](#-comprehensive-edge-case--troubleshooting-catalog)
-11. [Internal Developers Guide](#%E2%84%B9%EF%B8%8F-internal-developers-guide)
-12. [License](#-license)
+6. [Platform Support](#-platform-support)
+7. [API Reference & Functions Table](#%EF%B8%8F-api-reference--functions-table)
+8. [Programmatic Database Query APIs](#-programmatic-database-query-apis)
+9. [Internal Developers Guide](#%E2%84%B9%EF%B8%8F-internal-developers-guide)
+10. [License](#-license)
 
 ---
 
@@ -31,7 +28,7 @@ It includes a draggable, glassmorphic visual debugging console that is **default
 `api_network_logger` was designed by senior mobile architects specifically to solve developer telemetry needs without introducing common performance regressions. Here are the core mechanics under the hood:
 
 * **Concurrency-Safe SQLite Queue**: SQLite is single-writer. In standard multi-threaded network environments (like loading a screen that triggers 5 parallel HTTP calls), rapid simultaneous inserts can lead to database locks or corrupted/dropped rows. We utilize a **sequential asynchronous lock queue in Dart** to serialize database transactions, protecting your app's thread.
-* **Non-Destructive Stream Buffering**: Streamed HTTP responses (especially in the `http` package) can only be read once. Our `HttpApiLoggerClient` safely buffers incoming bytes, extracts metadata, and **re-emits a cloned stream** so your application code never breaks or crashes on consumer pipes.
+* **Pass-Through Streaming**: Streamed HTTP responses (especially in the `http` package) can only be read once. `HttpApiLoggerClient` hands every chunk to your app as it arrives and keeps a copy of the first `maxBodySize` bytes for the log, so large downloads and live streams such as server-sent events keep working. A response that is still open after 3 seconds is logged without its body, then updated when it ends.
 * **Smart Payload Compression**: To preserve user storage, any request/response body exceeding 10 KB is **zlib-compressed** prior to storage. SQLite handles the raw byte arrays dynamically as `BLOB` fields, unpacking them on the fly only during inspection.
 * **Binary, Form-Data, & Media Exclusion**: Standard string logging on binary outputs (like image downloads or PDF views) causes UTF-8 parsing crashes and database bloat. This package scans incoming content-types. Binary streams (`image/*`, `video/*`, `application/pdf`, `multipart/form-data`) are bypassed and logged as highly compressed diagnostic summaries (e.g. `[Binary Content: image/png - 2.4 MB]`).
 
@@ -43,7 +40,7 @@ It includes a draggable, glassmorphic visual debugging console that is **default
 Add `api_network_logger` to your `pubspec.yaml`:
 ```yaml
 dependencies:
-  api_network_logger: ^2.0.0
+  api_network_logger: ^2.0.1
 ```
 
 ### 2. Initialize (Idempotent)
@@ -55,7 +52,7 @@ void main() async {
   // Initialize with zero-config defaults (Overlay is DEFAULT OFF)
   await ApiLogger.instance.init(
     config: const ApiLoggerConfig(
-      showOverlay: true, // Optional: Set to true if you want the visual debug floating button to be active
+      showOverlay: true, // Optional: shows the floating debug button in debug and profile builds
     ),
   );
 
@@ -74,9 +71,8 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Tractal App',
-      navigatorKey: ApiLogger.instance.navigatorKey, // Bind navigatorKey
       theme: ThemeData(useMaterial3: true, primaryColor: const Color(0xFF2CAC5C)),
-      // Mount the debugger overlay seamlessly (shows only if showOverlay: true is set or enableOverlay: true is passed!)
+      // Shows only if showOverlay: true is set. Release builds also need enableOverlay: true here.
       builder: (context, child) => ApiLoggerOverlay(child: child!),
       navigatorObservers: [ApiLoggerNavigatorObserver()],
       home: const HomeScreen(),
@@ -89,7 +85,7 @@ class MyApp extends StatelessWidget {
 
 ## 🔌 Adapters & Connectivity Table
 
-The package natively provides generic APIs (`logApi`, `logNavigation`, `logSystemTrace`, `logBreadcrumb`) so you can connect any state management framework or network library without adding bloated third-party dependencies to the core package.
+The package natively provides generic APIs (`logApi`, `logNavigation`, `logSystemTrace`, `logHeatmapEvent`) so you can connect any state management framework or network library without adding bloated third-party dependencies to the core package.
 
 | Framework / Package | Connection Adapter | How to Connect |
 | :--- | :--- | :--- |
@@ -167,7 +163,7 @@ class ApiLoggerGraphQLHandler extends Link {
       stopwatch.stop();
       ApiLogger.instance.logApi(
         ApiLogEntry(
-          id: DateTime.now().microsecondsSinceEpoch.toString(),
+          id: ApiLogger.newLogId(), // Entries with the same ID replace each other
           method: 'GRAPHQL',
           url: request.operation.operationName ?? 'GraphQL Query',
           requestHeaders: {},
@@ -409,7 +405,6 @@ class HeatmapListener extends StatelessWidget {
 Mount it seamlessly alongside the console overlay inside `MaterialApp.builder`:
 ```dart
 MaterialApp(
-  navigatorKey: ApiLogger.instance.navigatorKey,
   builder: (context, child) => ApiLoggerOverlay(
     child: HeatmapListener(child: child!),
   ),
@@ -431,32 +426,41 @@ final List<Map<String, dynamic>> breadcrumbs = await ApiLogger.instance.getBread
 ```
 
 #### 2. cURL Command Export
-Tapping an API log card inside the developer console automatically generates a formatted, ready-to-run cURL command:
+Turn any stored API log into a cURL command from your code. Redacted values stay redacted:
 ```dart
-// Native implementation inside ApiLogEntry:
 final String curlString = logEntry.toCurlCommand();
-// Output: curl -X POST -H "Content-Type: application/json" -d '{"item_id": 1}' "https://api.mycorp.com/v1/order"
+// Output: curl -X POST -H "Content-Type: application/json" -d "{\"item_id\":1}" "https://api.mycorp.com/v1/order"
 ```
 
 #### 3. Global Uncaught Error Capture
-Integrates with Flutter exception boundaries to log snapshot crashes alongside active RAM/battery specs:
+Log uncaught errors as system traces. You need both hooks: `FlutterError.onError` only sees errors inside the Flutter framework, while `PlatformDispatcher.onError` (Flutter 3.3 or later) catches the rest, such as timers and async code:
 ```dart
-FlutterError.onError = (details) async {
-  final telemetry = await SystemTelemetryLogger.instance.getFullTelemetry(); // Captured in example main.dart
-  telemetry['error_details'] = {
-    'exception': details.exceptionAsString(),
-    'stack': details.stack?.toString(),
-  };
-  await ApiLogger.instance.logSystemTrace('error_crash', telemetry);
+import 'dart:ui' show PlatformDispatcher;
+
+FlutterError.onError = (details) {
+  FlutterError.presentError(details);
+  logCrash(details.exceptionAsString(), details.stack);
 };
+PlatformDispatcher.instance.onError = (error, stack) {
+  logCrash(error.toString(), stack);
+  return false; // Also print it to the console
+};
+
+Future<void> logCrash(String exception, StackTrace? stack) {
+  return ApiLogger.instance.logSystemTrace('error_crash', {
+    'exception': exception,
+    'stack': stack?.toString(),
+  });
+}
 ```
+The example app's `main.dart` also adds a RAM and battery snapshot.
 
 ---
 
 ### 🥈 Tier 2 - Advanced Differentiators
 
 #### 1. Real-time System Trace Logging
-Includes a gorgeous third **System Trace** tab alongside API Logs and Route Transitions in our visual console viewer, housing session logs, hardware snapshots, and uncaught crash traces.
+Store session logs, hardware snapshots and uncaught crash traces with `logSystemTrace`, and read them with `getSystemTraces`. The built-in console shows API logs and navigation. The example app has a full log viewer (`example/lib/logs/logs_section.dart`) that also shows system traces and the heatmap. Its telemetry logger:
 * Gathers static hardware specifications (**CPU Cores**, **RAM specs**) once per session on initialization to save device cycles.
 * Fetches dynamic snapshots (**Battery level**, **Free RAM**) solely during initialization or on actual errors/crashes to keep background metrics extremely lightweight!
 
@@ -466,10 +470,17 @@ Includes a gorgeous third **System Trace** tab alongside API Logs and Route Tran
 
 Plaintext authentication credentials, access tokens, and passwords should **never** be stored on user device memory due to risks in rooted/jailbroken devices. 
 
-`api_network_logger` implements a strict **Pre-Storage Redactor**. It parses your headers and recursive JSON structures, replacing matching credentials with `[REDACTED]` **before** any database serialization or disk writes occur:
+`api_network_logger` implements a strict **Pre-Storage Redactor**. It replaces matching credentials with `[REDACTED]` **before** any database serialization or disk writes occur, in:
+
+* request and response headers
+* JSON bodies, including nested objects, JSON inside strings, and bodies cut at `maxBodySize`
+* form bodies, URL parameters and `user:password@` in URLs
+* error messages, route arguments and system traces
 
 ### Configurable Redaction Keywords
-You can extend or modify the default case-insensitive redaction lists in your `ApiLoggerConfig`:
+Common names such as `password`, `token`, `access_token`, `refresh_token`, `id_token`, `client_secret`, `api_key`, `otp` and `cvv` are covered by default (see `ApiLoggerConfig` for the full list). Matching ignores case, `_` and `-`, so `access_token` also covers `accessToken`.
+
+Names match as a whole: `token` does not cover `fcm_token`, so add your own names. **Your list replaces the defaults**, so include the ones you still need:
 
 ```dart
 ApiLogger.instance.init(
@@ -477,9 +488,33 @@ ApiLogger.instance.init(
     // Case-insensitive header keys
     redactedHeaders: ['Authorization', 'Cookie', 'X-Auth-Token', 'My-Custom-Token'],
     // Case-insensitive JSON keys (walks nested objects and lists recursively)
-    redactedFields: ['password', 'token', 'secret', 'client_secret', 'api_key', 'accessToken', 'refreshToken', 'cvv'],
+    redactedFields: ['password', 'token', 'access_token', 'refresh_token', 'id_token', 'secret', 'client_secret', 'api_key', 'cvv', 'fcm_token'],
   ),
 );
+```
+
+> The database file itself is not encrypted. Redaction only covers the names you list, so other personal data in your bodies is stored as it is. Set `logRequestBody` or `logResponseBody` to `false` if that is a concern.
+
+---
+
+## 📱 Platform Support
+
+| Platform | Storage |
+| :--- | :--- |
+| Android, iOS, macOS | SQLite, works out of the box |
+| Windows, Linux | SQLite with [`sqflite_common_ffi`](https://pub.dev/packages/sqflite_common_ffi), see below. Without it, logs are kept in memory |
+| Web | In memory only |
+
+Logs kept in memory are limited to the newest 1,000 of each type and are lost when the app closes. The logger prints a message when this happens. To use SQLite on Windows and Linux:
+
+```dart
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+if (Platform.isWindows || Platform.isLinux) {
+  sqfliteFfiInit();
+  databaseFactory = databaseFactoryFfi;
+}
+await ApiLogger.instance.init();
 ```
 
 ---
@@ -500,8 +535,8 @@ The central `ApiLogger` singleton provides a fully loaded interface to ingest, q
 | **`getSystemTraces`** | `({DateTime? from, DateTime? to, int? limit, int? offset})` | `Future<List<SystemTraceLog>>` | Queries chronological structured system diagnostics, lifecycles, and uncaught crash snapshots. |
 | **`getHeatmapEvents`** | `({String? route, DateTime? from, DateTime? to, int? limit, int? offset})` | `Future<List<HeatmapEvent>>` | Queries pointer-down coordinate events. Supports filtering by destination page route. |
 | **`getBreadcrumbTrail`**| `({int limit = 15})` | `Future<List<Map<String, dynamic>>>` | Aggregates and merges API, navigation, and system logs into a single chronological timeline list. |
-| **`cleanup`** | `()` | `Future<void>` | Manually triggers vacuum purges and file cleanups matching the standard log retention presets. |
-| **`clearAll`** | `()` | `Future<void>` | Drops all database tables and clears SQLite log histories safely. |
+| **`cleanup`** | `()` | `Future<void>` | Deletes all logs older than the configured `retentionPeriod`. Also runs on start and every 12 hours. |
+| **`clearAll`** | `()` | `Future<void>` | Deletes all stored logs of every type. |
 | **`clearHeatmapEvents`**| `({DateTime? before, String? route})` | `Future<void>` | Deletes specific user tap coordinate logs based on time ranges and/or screen routes. |
 
 ---

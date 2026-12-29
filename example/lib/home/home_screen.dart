@@ -18,15 +18,18 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             const Icon(Icons.hub_rounded, color: Color(0xFF2CAC5C)),
             const SizedBox(width: 8),
-            const Text(
-              'api_network_logger',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF0F172A)),
+            const Flexible(
+              child: Text(
+                'api_network_logger',
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF0F172A)),
+              ),
             ),
             const SizedBox(width: 8),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(color: const Color(0xFF2CAC5C).withAlpha(30), borderRadius: BorderRadius.circular(6)),
-              child: const Text('v1.1.0 · Live Demo', style: TextStyle(color: Color(0xFF2CAC5C), fontWeight: FontWeight.bold, fontSize: 9)),
+              child: const Text('v2.0.1 · Live Demo', style: TextStyle(color: Color(0xFF2CAC5C), fontWeight: FontWeight.bold, fontSize: 9)),
             ),
           ],
         ),

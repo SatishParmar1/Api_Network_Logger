@@ -1,5 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:api_network_logger/api_network_logger.dart';
+import '../../shared/simulated_error.dart';
 
 abstract class CounterEvent {}
 class IncrementEvent extends CounterEvent {}
@@ -11,7 +12,7 @@ class CounterBloc extends Bloc<CounterEvent, int> {
     on<IncrementEvent>((event, emit) => emit(state + 1));
     on<DecrementEvent>((event, emit) => emit(state - 1));
     on<ErrorEvent>((event, emit) {
-      throw StateError('Simulated intentional Bloc state management exception!');
+      throw SimulatedError('Simulated intentional Bloc state management exception!');
     });
   }
 }

@@ -42,7 +42,7 @@ The package follows a modular, decoupled design to guarantee swappable persisten
 When firing simultaneous concurrent network requests (e.g., `Future.wait`), multiple threads attempt to write to SQLite concurrently. SQLite natively operates with locking states, and concurrent transactions on unbuffered connections will throw `Database is locked` exceptions or corrupt file states.
 
 ### The Solution: Dart-Level FIFO Lock Queue
-We employ an asynchronous FIFO (First-In, First-Out) locks pipeline natively inside `SqfliteLogStorage`. Every read/write database command is queued sequentially behind a persistent `Future` lock pointer:
+We employ an asynchronous FIFO (First-In, First-Out) locks pipeline natively inside `SqfliteLogStorage`. Every write is queued sequentially behind a persistent `Future` lock pointer. Reads go straight to the database:
 
 ```dart
 Future<void> _lock = Future.value();
@@ -71,13 +71,16 @@ Future<T> _enqueue<T>(Future<T> Function() action) {
 Privacy is first-class. The package scrubs high-risk PII (Personally Identifiable Information) before payloads ever reach disk, preventing leaks on root/jailbreak devices.
 
 ### Processing Pipeline
-1. **Header Scrub**: Traverses headers (case-insensitively) and checks against `redactedHeaders` (e.g., `Authorization`, `Cookie`). Matches are wiped with `[REDACTED]`.
-2. **JSON Body Scrub**: Parsed key-value scrub matching `redactedFields` (e.g., `password`, `cvv`, `secret`).
-   - Handles nesting recursively.
-   - Handles list structures seamlessly.
+1. **Names**: `redactedFields` and `redactedHeaders` are compared ignoring case, `_` and `-`. They match whole names only.
+2. **Header Scrub**: Values of matching headers are replaced with `[REDACTED]`. URLs in other headers (e.g. `Location`) are scrubbed too.
+3. **JSON Body Scrub**: Valid JSON is decoded and walked recursively, including JSON stored inside strings.
+4. **Text Scrub**: Everything that is not valid JSON goes through a scanner that needs no decoding. This matters because bodies are cut at `maxBodySize` *before* redaction (so huge bodies are never decoded), and a cut body is no longer valid JSON. The same scanner handles form bodies, URLs, error messages and printed objects.
+5. **Route arguments and system traces**: `Redactor.redactMap` first turns objects, dates and enums into JSON-safe values, so a record is never lost because it cannot be encoded.
+
+When you change the redactor, extend `test/security_redaction_coverage_test.dart`. It covers cuts in the middle of a secret, nested values and escaped JSON.
 
 ```dart
-// Native redactor logic example
+// Simplified version of step 3
 dynamic redactJson(dynamic json, List<String> redactKeys) {
   if (json is Map) {
     return json.map((k, v) {
@@ -104,6 +107,7 @@ To optimize physical disk space, the package employs a smart serialization flow:
 2. **Truncation Threshold**: If a body text payload exceeds `maxBodySize` (default: 100KB), it is truncated, and a `\n\n[truncated: N bytes omitted]` label is appended.
 3. **ZLib Compression (Blob Caching)**:
    If the aggregate size of the request and response body exceeds **10KB**, `isCompressed` flag is toggled to `true`. Payloads are converted to bytes, compressed using **ZLib compression**, and written to the DB as `BLOB` fields. Under 10KB, they are stored as plain text `TEXT` fields to skip compression overhead on tiny payloads.
+   SQLite cannot search inside compressed bodies, so `getApiLogs(searchQuery: ...)` unpacks and checks those rows in Dart, 50 at a time.
 
 ---
 
@@ -139,10 +143,10 @@ Every major ecosystem action is safely mapped as a structured `SystemTraceLog` i
 
 ---
 
-## 💾 6. Database Schema Design (SQLite V1)
+## 💾 6. Database Schema Design (SQLite V3)
 
 ### Table: `api_logs`
-* `id` (TEXT PRIMARY KEY) — UUID for tracing.
+* `id` (TEXT PRIMARY KEY) — Random UUID from `generateLogId()`. Inserting an existing ID replaces the row, so IDs must never be short or time-based.
 * `method` (TEXT) — Uppercase HTTP Method (GET, POST, etc.).
 * `url` (TEXT) — Fully qualified destination URL.
 * `request_headers` (TEXT) — JSON-encoded key-value headers.
@@ -165,7 +169,7 @@ Every major ecosystem action is safely mapped as a structured `SystemTraceLog` i
 * `timestamp` (TEXT) — ISO8601 recorded date.
 
 ### Table: `system_traces`
-* `id` (TEXT PRIMARY KEY) — Unique timestamp trace ID.
+* `id` (TEXT PRIMARY KEY) — Unique trace ID.
 * `event_type` (TEXT) — Event name (`init`, `error_crash`, `custom`).
 * `data` (TEXT) — Stringified JSON telemetry snapshot.
 * `timestamp` (TEXT) — ISO8601 recorded date.
@@ -208,6 +212,6 @@ Every public API offered by the `ApiLogger` singleton is mapped below:
 For verifying compilation and testing changes inside the repository:
 
 1. **Static Analysis**: Run `flutter analyze` at both root and example directories.
-2. **Testing Suite**: Run `flutter test` at both root and example directories.
+2. **Testing Suite**: Run `flutter test` at both root and example directories. `test/sqlite_storage_test.dart` runs against a real SQLite file through `sqflite_common_ffi`.
 3. **Database Versioning (V3 Migration)**: If upgrading from V2 to V3, `_onUpgrade` automatically registers `tableHeatmapEvents` and instantiates its indices without dropping user records.
 4. **DB Verification**: Open programmatic viewer at route `/db_viewer` using the bottom sheet developer console.

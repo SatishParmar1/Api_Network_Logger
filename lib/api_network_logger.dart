@@ -1,6 +1,6 @@
 /// A production-ready, publishable Flutter package that transparently captures,
 /// logs, compresses, and inspects your application's network traffic, offline
-/// events, and navigation route transitions into a secure on-device SQLite database.
+/// events, and navigation route transitions into an on-device SQLite database.
 library api_network_logger;
 
 export 'src/models/api_log_entry.dart';
@@ -10,6 +10,7 @@ export 'src/models/heatmap_event.dart';
 export 'src/ui/heatmap_listener.dart';
 export 'src/config/api_logger_config.dart';
 export 'src/storage/log_storage.dart';
+export 'src/storage/in_memory_log_storage.dart';
 export 'src/api_logger_base.dart';
 export 'src/adapters/dio_api_logger_interceptor.dart';
 export 'src/adapters/http_api_logger_client.dart';

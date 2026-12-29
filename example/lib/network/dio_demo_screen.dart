@@ -18,11 +18,13 @@ class _DioDemoScreenState extends State<DioDemoScreen> {
     setState(() => _onScreenResult = 'Sending GET...');
     try {
       final res = await _dio.get('https://jsonplaceholder.typicode.com/posts/1');
+      if (!mounted) return;
       setState(() => _onScreenResult = 'GET SUCCESS:\n${res.data}');
-      if (mounted) showDemoSnackbar(context, 'dio_get_success');
+      showDemoSnackbar(context, 'dio_get_success');
     } catch (e) {
+      if (!mounted) return;
       setState(() => _onScreenResult = 'GET ERROR:\n$e');
-      if (mounted) showDemoSnackbar(context, 'dio_get_error');
+      showDemoSnackbar(context, 'dio_get_error');
     }
   }
 
@@ -33,22 +35,26 @@ class _DioDemoScreenState extends State<DioDemoScreen> {
         'https://jsonplaceholder.typicode.com/posts',
         data: {'title': 'Tractal Solutions', 'body': 'Custom API Logger', 'userId': 1},
       );
+      if (!mounted) return;
       setState(() => _onScreenResult = 'POST SUCCESS:\n${res.data}');
-      if (mounted) showDemoSnackbar(context, 'dio_post_success');
+      showDemoSnackbar(context, 'dio_post_success');
     } catch (e) {
+      if (!mounted) return;
       setState(() => _onScreenResult = 'POST ERROR:\n$e');
-      if (mounted) showDemoSnackbar(context, 'dio_post_error');
+      showDemoSnackbar(context, 'dio_post_error');
     }
   }
 
   Future<void> _trigger404() async {
     setState(() => _onScreenResult = 'Sending GET (404)...');
     try {
-      await _dio.get('https://httpstat.us/404');
+      await _dio.get('https://jsonplaceholder.typicode.com/posts/0');
+      if (!mounted) return;
       setState(() => _onScreenResult = '404 SUCCESS (Unexpected)');
     } catch (e) {
+      if (!mounted) return;
       setState(() => _onScreenResult = '404 ERROR (Logged correctly):\n$e');
-      if (mounted) showDemoSnackbar(context, 'dio_404_error');
+      showDemoSnackbar(context, 'dio_404_error');
     }
   }
 
@@ -63,8 +69,9 @@ class _DioDemoScreenState extends State<DioDemoScreen> {
         ),
       );
     } catch (e) {
+      if (!mounted) return;
       setState(() => _onScreenResult = 'TIMEOUT ERROR (Logged correctly):\n$e');
-      if (mounted) showDemoSnackbar(context, 'dio_timeout_error');
+      showDemoSnackbar(context, 'dio_timeout_error');
     }
   }
 

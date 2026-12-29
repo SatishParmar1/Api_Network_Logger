@@ -33,6 +33,7 @@ class _RetentionDemoScreenState extends State<RetentionDemoScreen> {
   }
 
   void _log(String msg) {
+    if (!mounted) return;
     setState(() {
       _consoleOutput = '[${DateTime.now().toIso8601String().split('T').last.substring(0, 8)}] $msg\n$_consoleOutput';
     });

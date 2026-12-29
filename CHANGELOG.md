@@ -1,3 +1,26 @@
+## 2.0.1
+
+**Security**
+
+* `access_token`, `refresh_token`, `id_token` and other common secrets are now redacted by default. Names match ignoring case, `_` and `-`.
+* Secrets are now also redacted in bodies cut at `maxBodySize`, form bodies, URLs, error messages, route arguments and system traces.
+* `showOverlay: true` no longer shows the debug console in release builds. Pass `enableOverlay: true` to `ApiLoggerOverlay` if you need it there.
+
+**Fixed**
+
+* Logs no longer overwrite each other: records now use random UUIDs. Use the new `ApiLogger.newLogId()` for entries you build yourself.
+* Route arguments and system traces that contain objects, dates or enums are no longer lost.
+* On web, and on Windows and Linux without `sqflite_common_ffi`, logs are now kept in memory (`InMemoryLogStorage`) with a printed warning. Before, they were silently dropped.
+* Status filters cover every 2xx, 4xx and 5xx code, and there is a new 3xx filter.
+* `ApiLoggerNavigatorObserver` tracks going back and removed routes, so `currentRoute` and heatmap taps belong to the right screen. Going back adds a navigation log.
+* `HttpApiLoggerClient` passes responses through as they arrive, so live streams and large downloads work. The logged duration now includes receiving the body.
+* Timeouts, refused connections and connection resets are no longer marked as offline.
+* The console opens without `navigatorKey`, loads logs in pages, and no longer throws when closed while loading.
+* Long route names no longer overflow in the console, and the console title fits on small phones.
+* Routes without a name are logged by type, e.g. `MaterialPageRoute<void>`, instead of a long text that changed every time.
+* Search finds text inside compressed bodies, and treats `%` and `_` as normal characters.
+* README no longer describes features that do not exist.
+
 ## 2.0.0
 
 * **Visual Tap Heatmap Engine**: Capture and plot absolute coordinates dynamically layered onto a simulated visual smartphone viewport. Supports page-specific filtering, keyword search on routes, and timeframe filters.

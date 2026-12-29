@@ -21,9 +21,11 @@ class _GraphqlDemoScreenState extends State<GraphqlDemoScreen> {
         headers: {'Content-Type': 'application/json'},
         body: '{"query": "query { countries { code name emoji } }" }',
       );
+      if (!mounted) return;
       setState(() => _onScreenResult = 'GraphQL SUCCESS:\n${res.body}');
-      if (mounted) showDemoSnackbar(context, 'graphql_success');
+      showDemoSnackbar(context, 'graphql_success');
     } catch (e) {
+      if (!mounted) return;
       setState(() => _onScreenResult = 'GraphQL ERROR:\n$e');
     }
   }

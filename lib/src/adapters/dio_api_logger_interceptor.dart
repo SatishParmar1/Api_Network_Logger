@@ -3,6 +3,9 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import '../api_logger_base.dart';
 import '../models/api_log_entry.dart';
+import '../security/redactor.dart';
+import '../utils/log_id.dart';
+import '../utils/offline_detector.dart';
 
 /// Dio [Interceptor] that transparently intercepts, times, and logs API requests/responses.
 /// Correctly pairs parallel concurrent requests using a generated tracking ID.
@@ -17,7 +20,7 @@ class DioApiLoggerInterceptor extends Interceptor {
     }
 
     // Assign dynamic metadata to track timing and correlation in concurrent environments
-    final requestId = UniqueKey().toString();
+    final requestId = generateLogId();
     options.extra[_extraIdKey] = requestId;
     options.extra[_extraStartKey] = DateTime.now().millisecondsSinceEpoch;
 
@@ -74,7 +77,10 @@ class DioApiLoggerInterceptor extends Interceptor {
           requestBodyStr = jsonEncode(options.data);
         } else if (options.data is FormData) {
           final formData = options.data as FormData;
-          final fields = formData.fields.map((f) => '${f.key}: ${f.value}').join(', ');
+          final config = ApiLogger.instance.config;
+          final fields = formData.fields
+              .map((f) => '${f.key}: ${Redactor.isSensitiveName(f.key, config) ? '[REDACTED]' : f.value}')
+              .join(', ');
           final files = formData.files.map((f) => '${f.key}: ${f.value.filename} (${f.value.length} B)').join(', ');
           requestBodyStr = '[FormData Fields: {$fields} | Files: {$files}]';
         } else {
@@ -109,18 +115,11 @@ class DioApiLoggerInterceptor extends Interceptor {
 
     if (error != null) {
       errorMsg = error.toString();
-      final errType = error.type;
-      
-      if (errType == DioExceptionType.connectionError ||
-          errType == DioExceptionType.connectionTimeout ||
-          error.message?.toLowerCase().contains('socketexception') == true ||
-          error.message?.toLowerCase().contains('failed host lookup') == true) {
-        isOfflineEvent = true;
-      }
+      isOfflineEvent = isOfflineError(error.error, message: error.message);
     }
 
     final entry = ApiLogEntry.create(
-      id: options.extra[_extraIdKey] as String? ?? UniqueKey().toString(),
+      id: options.extra[_extraIdKey] as String? ?? generateLogId(),
       method: method,
       url: url,
       requestHeaders: requestHeaders,

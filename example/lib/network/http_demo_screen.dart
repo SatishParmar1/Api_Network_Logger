@@ -17,11 +17,13 @@ class _HttpDemoScreenState extends State<HttpDemoScreen> {
     setState(() => _onScreenResult = 'Sending GET...');
     try {
       final res = await _client.get(Uri.parse('https://jsonplaceholder.typicode.com/posts/1'));
+      if (!mounted) return;
       setState(() => _onScreenResult = 'GET SUCCESS:\n${res.body}');
-      if (mounted) showDemoSnackbar(context, 'http_get_success');
+      showDemoSnackbar(context, 'http_get_success');
     } catch (e) {
+      if (!mounted) return;
       setState(() => _onScreenResult = 'GET ERROR:\n$e');
-      if (mounted) showDemoSnackbar(context, 'http_get_error');
+      showDemoSnackbar(context, 'http_get_error');
     }
   }
 
@@ -33,21 +35,25 @@ class _HttpDemoScreenState extends State<HttpDemoScreen> {
         headers: {'Content-Type': 'application/json'},
         body: '{"title": "Tractal Solutions", "body": "HTTP custom logger", "userId": 1}',
       );
+      if (!mounted) return;
       setState(() => _onScreenResult = 'POST SUCCESS:\n${res.body}');
-      if (mounted) showDemoSnackbar(context, 'http_post_success');
+      showDemoSnackbar(context, 'http_post_success');
     } catch (e) {
+      if (!mounted) return;
       setState(() => _onScreenResult = 'POST ERROR:\n$e');
-      if (mounted) showDemoSnackbar(context, 'http_post_error');
+      showDemoSnackbar(context, 'http_post_error');
     }
   }
 
   Future<void> _trigger404() async {
     setState(() => _onScreenResult = 'Sending GET (404)...');
     try {
-      final res = await _client.get(Uri.parse('https://httpstat.us/404'));
+      final res = await _client.get(Uri.parse('https://jsonplaceholder.typicode.com/posts/0'));
+      if (!mounted) return;
       setState(() => _onScreenResult = '404 STATUS CODE:\n${res.statusCode}');
-      if (mounted) showDemoSnackbar(context, 'http_404_error');
+      showDemoSnackbar(context, 'http_404_error');
     } catch (e) {
+      if (!mounted) return;
       setState(() => _onScreenResult = '404 ERROR:\n$e');
     }
   }

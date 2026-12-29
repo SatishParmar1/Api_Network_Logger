@@ -1,16 +1,22 @@
 import 'dart:convert';
 import 'dart:ui';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../api_logger_base.dart';
 import '../models/api_log_entry.dart';
 import '../models/navigation_log.dart';
+import '../utils/log_pager.dart';
+import '../utils/overlay_visibility.dart';
+import '../utils/status_codes.dart';
+import 'api_logger_navigator_observer.dart';
+import 'console_visibility.dart';
 
 /// Floating Trigger overlay widget for debugging API calls & routes.
-/// Tree-shaken out of production automatically unless [enableOverlay] is explicitly forced.
+/// Hidden in release builds unless [enableOverlay] is explicitly true.
 class ApiLoggerOverlay extends StatefulWidget {
   final Widget child;
+
+  /// Overrides `ApiLoggerConfig.showOverlay`, in release builds too.
   final bool? enableOverlay;
 
   const ApiLoggerOverlay({
@@ -37,7 +43,10 @@ class _ApiLoggerOverlayState extends State<ApiLoggerOverlay> {
 
   @override
   Widget build(BuildContext context) {
-    final isEnabled = widget.enableOverlay ?? ApiLogger.instance.config.showOverlay;
+    final isEnabled = shouldShowOverlay(
+      forced: widget.enableOverlay,
+      showOverlay: ApiLogger.instance.config.showOverlay,
+    );
     if (!isEnabled) {
       return widget.child;
     }
@@ -114,18 +123,46 @@ class _ApiLoggerOverlayState extends State<ApiLoggerOverlay> {
   }
 
   void _showConsole(BuildContext context) {
-    final targetContext = ApiLogger.instance.navigatorKey.currentContext ?? context;
-    showModalBottomSheet(
+    final targetContext = ApiLogger.instance.navigatorKey.currentContext ??
+        Navigator.maybeOf(context, rootNavigator: true)?.context ??
+        _findNavigatorBelow(context);
+    if (targetContext == null) {
+      debugPrint('API Logger: The console needs a Navigator. Place ApiLoggerOverlay in MaterialApp.builder.');
+      return;
+    }
+
+    showModalBottomSheet<void>(
       context: targetContext,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
+      routeSettings: _consoleRoute,
       builder: (context) => const FractionallySizedBox(
         heightFactor: 0.9,
         child: ApiLoggerConsoleSheet(),
       ),
     );
   }
+
+  /// In `MaterialApp.builder` the overlay sits above the app's navigator, so it has
+  /// to be looked up among the children.
+  BuildContext? _findNavigatorBelow(BuildContext context) {
+    BuildContext? found;
+    void visit(Element element) {
+      if (found != null) return;
+      if (element is StatefulElement && element.state is NavigatorState) {
+        found = element;
+      } else {
+        element.visitChildElements(visit);
+      }
+    }
+
+    context.visitChildElements(visit);
+    return found;
+  }
 }
+
+/// Marks the console's own routes so the navigator observer skips them.
+const RouteSettings _consoleRoute = RouteSettings(name: ApiLoggerNavigatorObserver.consoleRouteName);
 
 /// Dynamic console viewer holding tab bars, full search filters, and detail expansions.
 class ApiLoggerConsoleSheet extends StatefulWidget {
@@ -141,47 +178,61 @@ class _ApiLoggerConsoleSheetState extends State<ApiLoggerConsoleSheet> with Sing
   
   // Filtering state
   String? _selectedMethod;
-  List<int>? _selectedStatusCodes;
+  int? _selectedStatusClass;
   bool _onlyErrors = false;
 
-  List<ApiLogEntry> _apiLogs = [];
-  List<NavigationLog> _navLogs = [];
-  bool _isLoading = true;
+  late final LogPager<ApiLogEntry> _apiLogs = LogPager(
+    fetch: (limit, offset) => ApiLogger.instance.getApiLogs(
+      method: _selectedMethod,
+      statusCodes: _selectedStatusClass != null ? statusCodesInClass(_selectedStatusClass!) : null,
+      searchQuery: _searchController.text,
+      hasError: _onlyErrors ? true : null,
+      limit: limit,
+      offset: offset,
+    ),
+    idOf: (entry) => entry.id,
+    onChanged: _refresh,
+  );
+  late final LogPager<NavigationLog> _navLogs = LogPager(
+    fetch: (limit, offset) => ApiLogger.instance.getNavigationLogs(limit: limit, offset: offset),
+    idOf: (entry) => entry.id,
+    onChanged: _refresh,
+  );
+
+  bool _isExporting = false;
+  int _loadedTab = 0;
 
   @override
   void initState() {
     super.initState();
+    consoleOpened();
     _tabController = TabController(length: 2, vsync: this);
-    _tabController.addListener(() => _loadLogs());
+    _tabController.addListener(_onTabChanged);
     _loadLogs();
   }
 
   @override
   void dispose() {
+    consoleClosed();
+    _apiLogs.dispose();
+    _navLogs.dispose();
     _tabController.dispose();
     _searchController.dispose();
     super.dispose();
   }
 
-  Future<void> _loadLogs() async {
-    setState(() => _isLoading = true);
-    try {
-      if (_tabController.index == 0) {
-        final logs = await ApiLogger.instance.getApiLogs(
-          method: _selectedMethod,
-          statusCodes: _selectedStatusCodes,
-          searchQuery: _searchController.text,
-          hasError: _onlyErrors ? true : null,
-        );
-        setState(() => _apiLogs = logs);
-      } else {
-        final logs = await ApiLogger.instance.getNavigationLogs();
-        setState(() => _navLogs = logs);
-      }
-    } finally {
-      setState(() => _isLoading = false);
-    }
+  void _refresh() {
+    if (mounted) setState(() {});
   }
+
+  void _onTabChanged() {
+    if (_tabController.index == _loadedTab) return;
+    _loadedTab = _tabController.index;
+    _loadLogs();
+  }
+
+  /// Reloads the open tab.
+  Future<void> _loadLogs() => _tabController.index == 0 ? _apiLogs.reload() : _navLogs.reload();
 
   @override
   Widget build(BuildContext context) {
@@ -225,11 +276,15 @@ class _ApiLoggerConsoleSheetState extends State<ApiLoggerConsoleSheet> with Sing
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      'Developer Console',
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        color: const Color(0x0F172A00 + 0xFF000000 + 0x0F172A), // Dark slate #0F172A
-                        fontWeight: FontWeight.bold,
+                    Expanded(
+                      child: Text(
+                        'Developer Console',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          color: const Color(0x0F172A00 + 0xFF000000 + 0x0F172A), // Dark slate #0F172A
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
                     Row(
@@ -269,8 +324,8 @@ class _ApiLoggerConsoleSheetState extends State<ApiLoggerConsoleSheet> with Sing
 
               // Core Data List View
               Expanded(
-                child: _isLoading
-                    ? const Center(child: CircularProgressIndicator(color: Color(0xFF2CAC5C)))
+                child: _isExporting
+                    ? _buildLoadingState()
                     : TabBarView(
                         controller: _tabController,
                         children: [
@@ -347,22 +402,15 @@ class _ApiLoggerConsoleSheetState extends State<ApiLoggerConsoleSheet> with Sing
                 const SizedBox(width: 8),
                 Container(width: 1, height: 20, color: Colors.grey.shade400),
                 const SizedBox(width: 8),
-                _buildFilterChip('ALL CODES', _selectedStatusCodes == null, () {
-                  setState(() => _selectedStatusCodes = null);
+                _buildFilterChip('ALL CODES', _selectedStatusClass == null, () {
+                  setState(() => _selectedStatusClass = null);
                   _loadLogs();
                 }),
-                _buildFilterChip('2xx', listEquals(_selectedStatusCodes, [200,201,202,204]), () {
-                  setState(() => _selectedStatusCodes = [200, 201, 202, 204]);
-                  _loadLogs();
-                }),
-                _buildFilterChip('4xx', listEquals(_selectedStatusCodes, [400,401,403,404,409]), () {
-                  setState(() => _selectedStatusCodes = [400, 401, 403, 404, 409]);
-                  _loadLogs();
-                }),
-                _buildFilterChip('5xx', listEquals(_selectedStatusCodes, [500,502,503,504]), () {
-                  setState(() => _selectedStatusCodes = [500, 502, 503, 504]);
-                  _loadLogs();
-                }),
+                for (final statusClass in const [2, 3, 4, 5])
+                  _buildFilterChip('${statusClass}xx', _selectedStatusClass == statusClass, () {
+                    setState(() => _selectedStatusClass = statusClass);
+                    _loadLogs();
+                  }),
                 const SizedBox(width: 8),
                 Container(width: 1, height: 20, color: Colors.grey.shade400),
                 const SizedBox(width: 8),
@@ -401,30 +449,47 @@ class _ApiLoggerConsoleSheetState extends State<ApiLoggerConsoleSheet> with Sing
   }
 
   Widget _buildApiLogsList() {
-    if (_apiLogs.isEmpty) {
+    if (_apiLogs.isLoading) return _buildLoadingState();
+    if (_apiLogs.items.isEmpty) {
       return const Center(child: Text('No API Logs recorded yet.', style: TextStyle(color: Colors.black54)));
     }
 
     return ListView.builder(
       padding: const EdgeInsets.all(12),
-      itemCount: _apiLogs.length,
+      itemCount: _apiLogs.items.length + (_apiLogs.hasMore ? 1 : 0),
       itemBuilder: (context, idx) {
-        final entry = _apiLogs[idx];
-        return ApiLogListTile(entry: entry);
+        if (idx == _apiLogs.items.length) return _buildLoadMoreIndicator(_apiLogs);
+        final entry = _apiLogs.items[idx];
+        return ApiLogListTile(key: ValueKey(entry.id), entry: entry);
       },
     );
   }
 
+  Widget _buildLoadingState() {
+    return const Center(child: CircularProgressIndicator(color: Color(0xFF2CAC5C)));
+  }
+
+  /// Last row of a list with more logs to read. Showing it loads the next page.
+  Widget _buildLoadMoreIndicator(LogPager<Object> logs) {
+    WidgetsBinding.instance.addPostFrameCallback((_) => logs.loadMore());
+    return const Padding(
+      padding: EdgeInsets.symmetric(vertical: 16),
+      child: Center(child: CircularProgressIndicator(color: Color(0xFF2CAC5C))),
+    );
+  }
+
   Widget _buildNavLogsList() {
-    if (_navLogs.isEmpty) {
+    if (_navLogs.isLoading) return _buildLoadingState();
+    if (_navLogs.items.isEmpty) {
       return const Center(child: Text('No Routing Navigation events recorded.', style: TextStyle(color: Colors.black54)));
     }
 
     return ListView.builder(
       padding: const EdgeInsets.all(12),
-      itemCount: _navLogs.length,
+      itemCount: _navLogs.items.length + (_navLogs.hasMore ? 1 : 0),
       itemBuilder: (context, idx) {
-        final entry = _navLogs[idx];
+        if (idx == _navLogs.items.length) return _buildLoadMoreIndicator(_navLogs);
+        final entry = _navLogs.items[idx];
         return NavigationLogListTile(entry: entry);
       },
     );
@@ -433,6 +498,7 @@ class _ApiLoggerConsoleSheetState extends State<ApiLoggerConsoleSheet> with Sing
   void _triggerClear() async {
     final confirmed = await showDialog<bool>(
       context: context,
+      routeSettings: _consoleRoute,
       builder: (context) => AlertDialog(
         title: const Text('Clear All Logs?'),
         content: const Text('This action will permanently drop all local API logs and routing historical entries.'),
@@ -461,7 +527,7 @@ class _ApiLoggerConsoleSheetState extends State<ApiLoggerConsoleSheet> with Sing
       return;
     }
 
-    setState(() => _isLoading = true);
+    setState(() => _isExporting = true);
     try {
       final success = await ApiLogger.instance.exportLogs(
         from: DateTime.now().subtract(const Duration(days: 30)),
@@ -484,6 +550,7 @@ class _ApiLoggerConsoleSheetState extends State<ApiLoggerConsoleSheet> with Sing
       );
     } finally {
       if (mounted) {
+        setState(() => _isExporting = false);
         _loadLogs();
       }
     }
@@ -764,9 +831,13 @@ class NavigationLogListTile extends StatelessWidget {
         title: Row(
           children: [
             if (entry.fromRoute != null) ...[
-              Text(
-                entry.fromRoute!,
-                style: const TextStyle(fontSize: 12, decoration: TextDecoration.lineThrough, color: Colors.black54),
+              Flexible(
+                child: Text(
+                  entry.fromRoute!,
+                  style: const TextStyle(fontSize: 12, decoration: TextDecoration.lineThrough, color: Colors.black54),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
               const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 6),
@@ -777,6 +848,7 @@ class NavigationLogListTile extends StatelessWidget {
               child: Text(
                 entry.toRoute,
                 style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.black87),
+                maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
             ),
@@ -811,8 +883,9 @@ class NavigationLogListTile extends StatelessWidget {
 
   void _showArgsDialog(BuildContext context, Map<String, dynamic> args) {
     final text = const JsonEncoder.withIndent('  ').convert(args);
-    showDialog(
+    showDialog<void>(
       context: context,
+      routeSettings: _consoleRoute,
       builder: (context) => AlertDialog(
         title: const Text('Route Arguments'),
         content: Scrollbar(

@@ -113,12 +113,10 @@ class _BlocDemoScreenState extends State<BlocDemoScreen> {
                     ),
                     child: InkWell(
                       onTap: () {
-                        try {
-                          context.read<CounterBloc>().add(ErrorEvent());
-                        } catch (e) {
-                          showDemoSnackbar(context, 'bloc_error_caught');
-                          _refreshBreadcrumbs();
-                        }
+                        // The bloc throws later, so ApiLoggerBlocObserver catches it, not this method
+                        context.read<CounterBloc>().add(ErrorEvent());
+                        showDemoSnackbar(context, 'bloc_error');
+                        Future.delayed(const Duration(milliseconds: 100), _refreshBreadcrumbs);
                       },
                       borderRadius: BorderRadius.circular(16),
                       child: const Padding(
@@ -133,7 +131,7 @@ class _BlocDemoScreenState extends State<BlocDemoScreen> {
                                 children: [
                                   Text('Simulate Bloc Error', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.redAccent)),
                                   SizedBox(height: 2),
-                                  Text('Dispatches an event that throws StateError', style: TextStyle(fontSize: 10, color: Colors.black45)),
+                                  Text('Dispatches an event that throws an error', style: TextStyle(fontSize: 10, color: Colors.black45)),
                                 ],
                               ),
                             ),

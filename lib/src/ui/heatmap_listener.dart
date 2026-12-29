@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import '../api_logger_base.dart';
+import 'console_visibility.dart';
 
 /// Wraps your main application (e.g. at the root of MaterialApp) to capture and record user pointer tap
 /// events programmatically into the local heatmap database.
@@ -12,6 +13,7 @@ class HeatmapListener extends StatelessWidget {
     return Listener(
       behavior: HitTestBehavior.translucent,
       onPointerDown: (event) {
+        if (isConsoleOpen) return;
         try {
           ApiLogger.instance.logHeatmapEvent(
             x: event.position.dx,

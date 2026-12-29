@@ -66,6 +66,9 @@ class ApiLogEntry {
   });
 
   /// Factory constructor to create a new entry with intelligent compression/truncation logic.
+  ///
+  /// Pass [responseSize] (in bytes) when [responseBody] is only the first part of a larger
+  /// response, so the stored summary shows the real size.
   factory ApiLogEntry.create({
     required String id,
     required String method,
@@ -82,6 +85,7 @@ class ApiLogEntry {
     int maxBodySize = 100 * 1024, // 100KB default
     bool enableCompression = true,
     Map<String, dynamic>? deviceContext,
+    int? responseSize,
   }) {
     // Process Request Body
     final processedReqBody = _processBody(
@@ -95,6 +99,7 @@ class ApiLogEntry {
       body: responseBody,
       headers: responseHeaders,
       maxBodySize: maxBodySize,
+      fullSize: responseSize,
     );
 
     // Determine if we should compress based on content sizes
@@ -125,18 +130,30 @@ class ApiLogEntry {
     required String? body,
     required Map<String, String>? headers,
     required int maxBodySize,
+    int? fullSize,
   }) {
     if (body == null || body.isEmpty) return body;
 
     // Detect binary content from headers
     final contentType = _getContentType(headers);
     if (contentType != null && _isBinaryType(contentType)) {
-      return '[Binary Content: $contentType - ${_formatBytes(body.length)}]';
+      return '[Binary Content: $contentType - ${_formatBytes(fullSize ?? body.length)}]';
     }
+
+    // Already a summary of content that cannot be shown as text
+    if (body.startsWith('[Binary')) return body;
 
     // Handle large body truncation
     if (body.length > maxBodySize) {
-      return '${body.substring(0, maxBodySize)}\n\n[truncated: ${body.length - maxBodySize} bytes omitted]';
+      final kept = body.substring(0, maxBodySize);
+      final omitted = fullSize != null ? fullSize - utf8.encode(kept).length : body.length - maxBodySize;
+      return '$kept\n\n[truncated: $omitted bytes omitted]';
+    }
+
+    // The caller already left out the end of the body
+    final size = fullSize != null ? utf8.encode(body).length : 0;
+    if (fullSize != null && fullSize > size) {
+      return '$body\n\n[truncated: ${fullSize - size} bytes omitted]';
     }
 
     return body;
